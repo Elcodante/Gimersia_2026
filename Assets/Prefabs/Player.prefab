@@ -259,7 +259,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3477146151
+  GlobalObjectIdHash: 4146879840
   InScenePlacedSourceGlobalObjectIdHash: 4146879840
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -362,6 +362,11 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   moveSpeed: 5
   rotationSpeed: 10
+  snapToBoatSurface: 1
+  maxStepHeight: 1.25
+  surfaceFollowSpeed: 10
+  footProbeRadius: 0.25
+  footHeightOffset: 0
   drownDepthBelowWater: 0
   sinkDuration: 1
   maxTimeOutsideBoat: 4
@@ -369,6 +374,8 @@ MonoBehaviour:
   hiddenDuration: 0.6
   appearDuration: 0.45
   appearTargets: []
+  splashEffectScale: 1.6
+  waterEntryTriggerOffset: 0.25
 --- !u!120 &8810716209018852192
 LineRenderer:
   serializedVersion: 3
@@ -495,7 +502,17 @@ MonoBehaviour:
   lassoRange: 25
   aimFollowSpeed: 8
   catchRadius: 1.5
+  showAimLandingIndicator: 1
+  aimIndicatorRadius: 1.85
+  aimNeutralColor: {r: 0.75, g: 0.95, b: 1, a: 0.88}
+  aimTargetLockedColor: {r: 0.32, g: 1, b: 0.52, a: 0.98}
+  aimIndicatorPrefab: {fileID: 0}
   trashTugInterval: 0.55
+  syncTrashTugToRhythm: 1
+  fallbackPullCadenceFrequency: 1.2
+  fallbackPullStrokeDuty: 0.45
+  handPullBackOffset: 0.28
+  handSwitchSideOffset: 0.22
   slackKey: 21
   slackExtendSpeed: 4
   maxRopeLength: 32
@@ -534,6 +551,11 @@ MonoBehaviour:
   invertTilt: 0
   headDelayMs: 90
   headTiltMultiplier: 1.3
+  pullLeanBackAngle: 20
+  pullReachForwardAngle: 8
+  pullSideLeanAngle: 9
+  pullTwistAngle: 14
+  pullTiltSmoothTime: 0.055
   idleSwayAngle: 0
   idleSwaySpeed: 1.2
 --- !u!114 &9123456789012345671

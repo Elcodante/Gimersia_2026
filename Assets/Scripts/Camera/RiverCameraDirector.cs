@@ -38,6 +38,10 @@ public class RiverCameraDirector : MonoBehaviour
     [Tooltip("Aktifkan kamera intro yang menampilkan tujuan akhir lalu meluncur menelusuri sungai ke kapal di awal game.")]
     [SerializeField] private bool enableIntroFlyover = true;
 
+    [Header("Kamera Kemenangan (Orbit Bebek & Player)")]
+    [Tooltip("Aktifkan kamera berputar ke arah bebek dan player saat garis finis tercapai.")]
+    [SerializeField] private bool enableVictoryOrbitCamera = true;
+
     [Header("Kehalusan & Efisiensi (WebGL)")]
     [Tooltip("Waktu smoothing rotasi horizontal kamera (detik). Lebih besar = lebih lembut dan tidak bikin pusing.")]
     [SerializeField, Range(0.15f, 2.5f)] private float yawSmoothTime = 0.85f;
@@ -89,12 +93,17 @@ public class RiverCameraDirector : MonoBehaviour
         {
             gameObject.AddComponent<RiverIntroCamera>();
         }
+
+        // Pasang RiverVictoryCamera otomatis jika belum ditambahkan secara manual di Inspector
+        if (enableVictoryOrbitCamera && GetComponent<RiverVictoryCamera>() == null)
+        {
+            gameObject.AddComponent<RiverVictoryCamera>();
+        }
     }
 
     private void Start()
     {
         EnsureReferences();
-        // Sinkronkan target yaw awal tanpa hentakan bila sudah ada sampel sungai valid
         if (TrySampleDesiredYaw(out float sampledYaw))
         {
             targetYaw = sampledYaw;
@@ -104,7 +113,7 @@ public class RiverCameraDirector : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!initialized || cmFollow == null) return;
+        if (!initialized || cmFollow == null || RiverFinishGoal.HasFinished) return;
 
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
@@ -181,7 +190,6 @@ public class RiverCameraDirector : MonoBehaviour
 
             if (aheadDir.sqrMagnitude > 0.0001f)
             {
-                // Gabungkan vektor secara halus di bidang XZ agar tikungan terantisipasi tanpa patah
                 combinedDir = Vector3.Slerp(localDir, aheadDir, lookAheadBlend);
                 combinedDir.y = 0f;
                 if (combinedDir.sqrMagnitude > 0.0001f)
@@ -210,11 +218,8 @@ public class RiverCameraDirector : MonoBehaviour
 
     private void ApplyCameraPose(float yaw)
     {
-        // Posisi kamera selalu berada di belakang target (searah -forward yaw) pada jarak & ketinggian tetap
         Quaternion yawRot = Quaternion.Euler(0f, yaw, 0f);
         cmFollow.FollowOffset = yawRot * new Vector3(0f, followHeight, -followDistance);
-
-        // Orientasi virtual camera menghadap ke depan (pitch ke bawah + yaw mengikuti sungai)
         transform.rotation = Quaternion.Euler(pitchAngle, yaw, 0f);
     }
 
@@ -224,4 +229,3 @@ public class RiverCameraDirector : MonoBehaviour
         return Mathf.Clamp(rawEulerX, 15f, 80f);
     }
 }
-

@@ -91,6 +91,7 @@ public class BoatController : NetworkBehaviour
     private Vector3 initialWorldPos;
     private Quaternion initialWorldRot;
     private bool initialPoseCaptured = false;
+    private float finishedBrakeElapsed = 0f;
 
     private void Awake()
     {
@@ -117,6 +118,7 @@ public class BoatController : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        finishedBrakeElapsed = 0f;
         if (IsServer)
         {
             initialWorldPos = rb != null ? rb.position : transform.position;
@@ -181,7 +183,7 @@ public class BoatController : NetworkBehaviour
     {
         if (!IsServer || !IsSpawned) return;
 
-        if (!isPulling)
+        if (!isPulling || RiverFinishGoal.HasFinished)
         {
             activePulls.Remove(clientId);
             return;
@@ -202,7 +204,7 @@ public class BoatController : NetworkBehaviour
     {
         if (!IsServer || !IsSpawned) return;
 
-        if (!isActive)
+        if (!isActive || RiverFinishGoal.HasFinished)
         {
             activeTethers.Remove(clientId);
             return;
@@ -242,11 +244,25 @@ public class BoatController : NetworkBehaviour
             return;
         }
 
+        // Hentikan kapal di area tujuan akhir setelah finis tercapai agar tidak hanyut keluar frame
         if (RiverFinishGoal.HasFinished)
         {
-            float damp = Mathf.Exp(-3.5f * Time.fixedDeltaTime);
+            activePulls.Clear();
+            activeTethers.Clear();
+
+            finishedBrakeElapsed += Time.fixedDeltaTime;
+            float damp = Mathf.Exp(-6.5f * Time.fixedDeltaTime);
             rb.linearVelocity *= damp;
             rb.angularVelocity *= damp;
+
+            Vector3 flatVel = rb.linearVelocity;
+            flatVel.y = 0f;
+            if (finishedBrakeElapsed >= 0.55f || flatVel.sqrMagnitude < 0.0025f)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.isKinematic = true;
+            }
             return;
         }
 
@@ -296,7 +312,6 @@ public class BoatController : NetworkBehaviour
             toTarget.y = 0f;
             if (toTarget.sqrMagnitude < 0.001f) continue;
 
-            // 1. Ramp-up halus + pola irama tarikan tangan manusia (1___1___1)
             pull.holdTime += dt;
             float rampSpeed = (pullRampUpTime > 0.01f) ? (1f / pullRampUpTime) : 10f;
             pull.smoothWeight = Mathf.MoveTowards(pull.smoothWeight, 1f, dt * rampSpeed);
@@ -307,7 +322,6 @@ public class BoatController : NetworkBehaviour
             Vector3 desiredDir = toTarget.normalized;
             bool isDeflectingObstacle = false;
 
-            // 2. Belokkan arah tarikan secara otomatis jika menyenggol BATU PENGHALANG di tengah jalur
             foreach (var contact in activeObstacleContacts)
             {
                 if (contact.Key == pull.targetCollider) continue;
@@ -340,18 +354,13 @@ public class BoatController : NetworkBehaviour
                 }
             }
 
-            // 3. Terapkan gaya tarik ke Rigidbody
             float effectiveAccel = pullAcceleration * easedWeight * cadence;
             rb.AddForce(desiredDir * effectiveAccel, ForceMode.Acceleration);
 
-            // 4. Terapkan torsi rotasi halus agar sisi kapal yang ditarik menghadap arah gerak/target
             ApplyNaturalTurnTorque(desiredDir, pull.pullerWorldPos, easedWeight, isDeflectingObstacle);
         }
     }
 
-    /// <summary>
-    /// Menghasilkan irama 1___1___1: tarikan kuat di awal siklus, lalu jeda meluncur saat ganti tangan.
-    /// </summary>
     private float EvaluatePullCadence(float holdTime)
     {
         if (cadenceDepth <= 0.001f || cadenceFrequency <= 0.001f) return 1f;

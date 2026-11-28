@@ -17,6 +17,10 @@ public class RiverVictoryUI : MonoBehaviour
     [SerializeField] private Button returnMenuButton;
     [SerializeField] private ReturnToMenuController returnToMenuController;
 
+    [Header("Jeda Tampilan Panel")]
+    [Tooltip("Jeda sebelum panel UI kemenangan muncul agar kamera orbit kemenangan terlihat jelas lebih dulu.")]
+    [SerializeField, Min(0f)] private float showDelaySeconds = 2.2f;
+
     [Header("Gaya & Font (Saat Auto-Create)")]
     [SerializeField] private TMP_FontAsset fontAsset;
     [SerializeField] private string victoryTitle = "SELAMAT! SAMPAI DI TUJUAN!";
@@ -60,6 +64,11 @@ public class RiverVictoryUI : MonoBehaviour
     private void OnDisable()
     {
         RiverFinishGoal.OnGoalReached -= HandleGoalReached;
+        if (fadeRoutine != null)
+        {
+            StopCoroutine(fadeRoutine);
+            fadeRoutine = null;
+        }
     }
 
     private void OnDestroy()
@@ -90,14 +99,8 @@ public class RiverVictoryUI : MonoBehaviour
             timeText.text = $"Waktu tempuh tim: {minutes:00}:{seconds:00}";
         }
 
-        victoryPanel.SetActive(true);
-        victoryPanel.transform.SetAsLastSibling();
-
-        if (panelCanvasGroup != null)
-        {
-            if (fadeRoutine != null) StopCoroutine(fadeRoutine);
-            fadeRoutine = StartCoroutine(FadeInRoutine());
-        }
+        if (fadeRoutine != null) StopCoroutine(fadeRoutine);
+        fadeRoutine = StartCoroutine(ShowPanelAfterDelayRoutine());
     }
 
     private void HandleReturnToMenuClicked()
@@ -118,18 +121,32 @@ public class RiverVictoryUI : MonoBehaviour
         }
     }
 
-    private IEnumerator FadeInRoutine()
+    private IEnumerator ShowPanelAfterDelayRoutine()
     {
-        panelCanvasGroup.alpha = 0f;
-        float t = 0f;
-        const float duration = 0.35f;
-        while (t < duration)
+        if (showDelaySeconds > 0f)
         {
-            t += Time.unscaledDeltaTime;
-            panelCanvasGroup.alpha = Mathf.Clamp01(t / duration);
-            yield return null;
+            yield return new WaitForSecondsRealtime(showDelaySeconds);
         }
-        panelCanvasGroup.alpha = 1f;
+
+        if (victoryPanel == null) yield break;
+
+        victoryPanel.SetActive(true);
+        victoryPanel.transform.SetAsLastSibling();
+
+        if (panelCanvasGroup != null)
+        {
+            panelCanvasGroup.alpha = 0f;
+            float t = 0f;
+            const float duration = 0.45f;
+            while (t < duration)
+            {
+                t += Time.unscaledDeltaTime;
+                panelCanvasGroup.alpha = Mathf.Clamp01(t / duration);
+                yield return null;
+            }
+            panelCanvasGroup.alpha = 1f;
+        }
+
         fadeRoutine = null;
     }
 
@@ -142,7 +159,6 @@ public class RiverVictoryUI : MonoBehaviour
             if (foundCanvas != null) parentCanvas = foundCanvas.transform;
         }
 
-        // Latar gelap transparan penuh layar
         victoryPanel = new GameObject("RiverVictory_Panel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
         victoryPanel.transform.SetParent(parentCanvas, false);
 
@@ -158,7 +174,6 @@ public class RiverVictoryUI : MonoBehaviour
         panelCanvasGroup = victoryPanel.GetComponent<CanvasGroup>();
         panelCanvasGroup.alpha = 0f;
 
-        // Kartu kemenangan di tengah layar
         GameObject cardGo = new GameObject("VictoryCard", typeof(RectTransform), typeof(Image));
         cardGo.transform.SetParent(victoryPanel.transform, false);
         RectTransform cardRt = cardGo.GetComponent<RectTransform>();
@@ -170,7 +185,6 @@ public class RiverVictoryUI : MonoBehaviour
         Image cardBg = cardGo.GetComponent<Image>();
         cardBg.color = new Color(0.13f, 0.17f, 0.22f, 0.96f);
 
-        // Garis aksen emas di atas kartu
         GameObject accentGo = new GameObject("TopAccent", typeof(RectTransform), typeof(Image));
         accentGo.transform.SetParent(cardGo.transform, false);
         RectTransform accentRt = accentGo.GetComponent<RectTransform>();
@@ -181,7 +195,6 @@ public class RiverVictoryUI : MonoBehaviour
         accentRt.anchoredPosition = Vector2.zero;
         accentGo.GetComponent<Image>().color = new Color(0.95f, 0.76f, 0.22f, 1f);
 
-        // Judul kemenangan
         GameObject titleGo = new GameObject("TitleText", typeof(RectTransform));
         titleGo.transform.SetParent(cardGo.transform, false);
         titleText = titleGo.AddComponent<TextMeshProUGUI>();
@@ -199,7 +212,6 @@ public class RiverVictoryUI : MonoBehaviour
         titleRt.sizeDelta = new Vector2(-48f, 70f);
         titleRt.anchoredPosition = new Vector2(0f, -44f);
 
-        // Teks waktu tempuh
         GameObject timeGo = new GameObject("TimeText", typeof(RectTransform));
         timeGo.transform.SetParent(cardGo.transform, false);
         timeText = timeGo.AddComponent<TextMeshProUGUI>();
@@ -216,7 +228,6 @@ public class RiverVictoryUI : MonoBehaviour
         timeRt.sizeDelta = new Vector2(-48f, 48f);
         timeRt.anchoredPosition = new Vector2(0f, -8f);
 
-        // Tombol Kembali ke Menu Utama
         GameObject btnGo = new GameObject("ReturnMenuButton", typeof(RectTransform), typeof(Image), typeof(Button));
         btnGo.transform.SetParent(cardGo.transform, false);
         RectTransform btnRt = btnGo.GetComponent<RectTransform>();
@@ -255,4 +266,3 @@ public class RiverVictoryUI : MonoBehaviour
         victoryPanel.SetActive(false);
     }
 }
-

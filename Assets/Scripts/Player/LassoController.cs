@@ -2,6 +2,7 @@ using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 [RequireComponent(typeof(LineRenderer))]
 public class LassoController : NetworkBehaviour
@@ -15,13 +16,26 @@ public class LassoController : NetworkBehaviour
         Retracting
     }
 
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
+
     [Header("Pengaturan Jangkauan & Bidikan")]
     [SerializeField] private float lassoRange = 25f;
     [SerializeField] private float aimFollowSpeed = 8f;
     [SerializeField] private float catchRadius = 1.5f;
 
+    [Header("Indikator Lingkaran Aim di Ujung Bidikan")]
+    [Tooltip("Tampilkan lingkaran agak lebar di permukaan air untuk melihat titik jatuh laso.")]
+    [SerializeField] private bool showAimLandingIndicator = true;
+    [Tooltip("Radius lingkaran aim (meter). 0 = otomatis mengikuti Catch Radius; isi lebih besar (mis. 1.85) agar lebih lebar.")]
+    [SerializeField, Min(0f)] private float aimIndicatorRadius = 1.85f;
+    [SerializeField] private Color aimNeutralColor = new Color(0.75f, 0.95f, 1f, 0.88f);
+    [SerializeField] private Color aimTargetLockedColor = new Color(0.32f, 1f, 0.52f, 0.98f);
+    [Tooltip("Opsional: prefab kustom untuk penanda titik jatuh aim (kosong = otomatis buat lingkaran).")]
+    [SerializeField] private GameObject aimIndicatorPrefab;
+
     [Header("Pengaturan Tarikan & Irama Tangan (1___1___1)")]
-    [SerializeField] private float trashTugInterval = 0.55f;     // Dipakai jika Sync Trash Tug To Rhythm dimatikan
+    [SerializeField] private float trashTugInterval = 0.55f;
     [Tooltip("Sinkronkan getaran/hitungan cabut sampah tepat pada tiap tarikan tangan (1___1___1).")]
     [SerializeField] private bool syncTrashTugToRhythm = true;
     [Tooltip("Frekuensi tarikan cadangan jika BoatController tidak ditemukan (otomatis disamakan dengan BoatController).")]
@@ -38,11 +52,11 @@ public class LassoController : NetworkBehaviour
     [Tooltip("Jarak putus: tali lepas otomatis kalau kapal terseret lebih jauh dari ini.")]
     [SerializeField] private float maxRopeLength = 28.0f;
     [Tooltip("Kecepatan menggulung tali kendor saat F ditahan (m/detik). Makin kecil = tali mengencang makin pelan/halus.")]
-    [SerializeField] private float ropeReelSpeed = 6.5f;   // kecepatan gulung MAKSIMUM (saat kendor banyak)
-    [Tooltip("Gulungan melambat saat kendor tinggal sedikit agar tali mengencang halus, tidak menyentak. Kecepatan = kendor (m) x nilai ini, dibatasi Min dan Max.")]
+    [SerializeField] private float ropeReelSpeed = 6.5f;
+    [Tooltip("Gulungan melambat saat kendor tinggal sedikit agar tali mengencang halus, tidak menyentak.")]
     [SerializeField] private float ropeReelEase = 1.8f;
     [SerializeField] private float ropeReelMinSpeed = 1.0f;
-    [SerializeField] private float slackSagMultiplier = 0.45f;   // hanya dipakai jika Use Verlet Rope dimatikan
+    [SerializeField] private float slackSagMultiplier = 0.45f;
 
     [Header("Visual Tali 3D (ragdoll-like / Verlet)")]
     [SerializeField] private bool useVerletRope = true;
@@ -82,13 +96,21 @@ public class LassoController : NetworkBehaviour
     private float serverPullHoldTime = 0f;
     private int lastServerTrashStroke = -1;
 
-    // State irama visual lokal (owner + remote client)
     private bool pullingVisualActive = false;
     private float localPullElapsed = 0f;
     private Vector3 currentPullDir = Vector3.forward;
     private float currentVisualHandSide = 1f;
     private float currentTugPulse = 0f;
     private float currentReachPulse = 0f;
+
+    // Visual lingkaran aim di permukaan air (hanya untuk owner)
+    private GameObject aimIndicatorObj;
+    private Renderer[] aimIndicatorRenderers;
+    private MaterialPropertyBlock aimColorBlock;
+    private Mesh proceduralAimMesh;
+    private static Texture2D sharedAimRingTexture;
+    private static Material sharedAimRingMaterial;
+    private float aimIndicatorSpin;
 
     private NetworkVariable<LassoState> netState = new NetworkVariable<LassoState>(LassoState.Idle);
     private NetworkVariable<Vector3> netTargetPoint = new NetworkVariable<Vector3>();
@@ -102,6 +124,13 @@ public class LassoController : NetworkBehaviour
     private float MaxSlackLength => Mathf.Min(lassoRange, maxRopeLength);
     private float EffectiveCadenceFreq => boatController != null ? boatController.PullCadenceFrequency : fallbackPullCadenceFrequency;
     private float EffectiveStrokeDuty => boatController != null ? boatController.PullStrokeDuty : fallbackPullStrokeDuty;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetAimStatics()
+    {
+        sharedAimRingTexture = null;
+        sharedAimRingMaterial = null;
+    }
 
     private void Awake()
     {
@@ -131,32 +160,59 @@ public class LassoController : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        HideAimLandingIndicator();
         if (IsServer && boatController != null)
         {
             boatController.ClearPlayerInputs(OwnerClientId);
         }
     }
 
+    private void OnDestroy()
+    {
+        if (aimIndicatorObj != null)
+        {
+            Destroy(aimIndicatorObj);
+            aimIndicatorObj = null;
+        }
+        if (proceduralAimMesh != null)
+        {
+            Destroy(proceduralAimMesh);
+            proceduralAimMesh = null;
+        }
+    }
+
     private void Update()
     {
+        if (IsServer && RiverFinishGoal.HasFinished && netState.Value != LassoState.Idle)
+        {
+            ServerForceRelease();
+        }
+
         if (IsOwner && InputFocusGuard.CanAcceptInput)
         {
             HandleOwnerInput();
             UpdateMovementLock();
         }
+        else if (IsOwner)
+        {
+            isLocalAiming = false;
+        }
 
         UpdatePullRhythmVisuals();
     }
 
-    // LateUpdate: supaya pangkal tali ikut posisi tangan setelah pemain/kapal selesai bergerak
     private void LateUpdate()
     {
         UpdateRopeVisuals();
+        UpdateAimLandingIndicator();
     }
 
     private void HandleOwnerInput()
     {
-        if (!GameSpawner.IsMatchReady || (playerMovement != null && (playerMovement.IsRespawning || playerMovement.IsOffBoatOrRespawning)))
+        if (!GameSpawner.IsMatchReady ||
+            RiverFinishGoal.HasFinished ||
+            InGameMenuUI.IsMenuOpen ||
+            (playerMovement != null && (playerMovement.IsRespawning || playerMovement.IsOffBoatOrRespawning)))
         {
             isLocalAiming = false;
             return;
@@ -190,7 +246,6 @@ public class LassoController : NetworkBehaviour
         }
         else if (currentState == LassoState.Pulling)
         {
-            // Tetap menghadap batu/sampah yang ditarik meski kapal berputar
             FaceWorldPoint(netTargetPoint.Value, 12f);
 
             bool pullHeld = Keyboard.current != null && Keyboard.current.fKey.isPressed;
@@ -237,23 +292,19 @@ public class LassoController : NetworkBehaviour
     {
         if (boatController == null) boatController = FindFirstObjectByType<BoatController>();
 
-        bool isPullingNow = IsSpawned
-            && netState.Value == LassoState.Pulling
-            && (playerMovement == null || !playerMovement.IsOffBoatOrRespawning)
-            && (IsOwner
-                ? (InputFocusGuard.CanAcceptInput && !isLocalAiming && Keyboard.current != null && Keyboard.current.fKey.isPressed && netIsPulling.Value || (IsOwner && Keyboard.current != null && Keyboard.current.fKey.isPressed && InputFocusGuard.CanAcceptInput && !isLocalAiming && !IsServer))
-                : netIsPulling.Value);
-
-        // Gunakan status jaringan sebagai otoritas saat menyentuh batu target,
-        // namun tetap responsif di frame pertama owner menekan F.
-        if (IsOwner)
+        bool isPullingNow = false;
+        if (IsSpawned && !RiverFinishGoal.HasFinished && netState.Value == LassoState.Pulling &&
+            (playerMovement == null || !playerMovement.IsOffBoatOrRespawning))
         {
-            bool localKeyF = InputFocusGuard.CanAcceptInput && !isLocalAiming && Keyboard.current != null && Keyboard.current.fKey.isPressed;
-            isPullingNow = IsSpawned
-                && netState.Value == LassoState.Pulling
-                && (playerMovement == null || !playerMovement.IsOffBoatOrRespawning)
-                && localKeyF
-                && (netIsPulling.Value || !lastSentPullHeld);
+            if (IsOwner)
+            {
+                bool localKeyF = InputFocusGuard.CanAcceptInput && !isLocalAiming && Keyboard.current != null && Keyboard.current.fKey.isPressed;
+                isPullingNow = localKeyF && (netIsPulling.Value || !lastSentPullHeld);
+            }
+            else
+            {
+                isPullingNow = netIsPulling.Value;
+            }
         }
 
         if (!isPullingNow)
@@ -280,7 +331,7 @@ public class LassoController : NetworkBehaviour
         int strokeIndex = Mathf.FloorToInt(cycle);
         float phase = cycle - strokeIndex;
 
-        float handSign = (strokeIndex % 2 == 0) ? 1f : -1f; // +1 tangan kanan, -1 tangan kiri
+        float handSign = (strokeIndex % 2 == 0) ? 1f : -1f;
 
         if (phase < duty)
         {
@@ -296,7 +347,6 @@ public class LassoController : NetworkBehaviour
             float smooth = v * v * (3f - 2f * v);
             currentTugPulse = 0f;
             currentReachPulse = Mathf.Sin(v * Mathf.PI);
-            // Geser mulus posisi tangan dari sisi lama ke sisi tangan berikutnya selama jeda '___'
             currentVisualHandSide = Mathf.Lerp(handSign, -handSign, smooth);
         }
 
@@ -311,13 +361,30 @@ public class LassoController : NetworkBehaviour
         playerMovement.SetMovementLocked(shouldLock);
     }
 
+    private float ResolveAimWaterY(Vector3 worldPos)
+    {
+        RiverPath river = RiverPath.Main;
+        if (river != null && river.IsValid)
+        {
+            float wy = river.SampleAt(worldPos).center.y;
+            if (float.IsFinite(wy)) return wy;
+        }
+        return transform.position.y - 1.0f;
+    }
+
     private Vector3 GetCursorWorldPoint()
     {
-        if (Camera.main == null) return transform.position + transform.forward * 5f;
+        float aimY = ResolveAimWaterY(transform.position);
+        if (Camera.main == null)
+        {
+            Vector3 fallback = transform.position + transform.forward * Mathf.Min(5f, lassoRange);
+            fallback.y = aimY;
+            return fallback;
+        }
 
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        Plane waterPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+        Plane waterPlane = new Plane(Vector3.up, new Vector3(0f, aimY, 0f));
 
         if (waterPlane.Raycast(ray, out float enter))
         {
@@ -330,11 +397,234 @@ public class LassoController : NetworkBehaviour
                 offset = offset.normalized * lassoRange;
             }
 
-            return transform.position + offset;
+            Vector3 result = transform.position + offset;
+            result.y = ResolveAimWaterY(result);
+            return result;
         }
 
-        return transform.position + transform.forward * Mathf.Min(5f, lassoRange);
+        Vector3 fwdFallback = transform.position + transform.forward * Mathf.Min(5f, lassoRange);
+        fwdFallback.y = aimY;
+        return fwdFallback;
     }
+
+    // ------------------------------------------------------------------ LINGKARAN AIM DI PERMUKAAN AIR
+
+    private void UpdateAimLandingIndicator()
+    {
+        if (!IsOwner || !showAimLandingIndicator || !isLocalAiming)
+        {
+            HideAimLandingIndicator();
+            return;
+        }
+
+        EnsureAimIndicatorCreated();
+        if (aimIndicatorObj == null) return;
+
+        if (!aimIndicatorObj.activeSelf)
+        {
+            aimIndicatorObj.SetActive(true);
+        }
+
+        float surfaceY = ResolveAimWaterY(delayedAimPoint);
+        Vector3 ringPos = new Vector3(delayedAimPoint.x, surfaceY + 0.06f, delayedAimPoint.z);
+
+        aimIndicatorSpin = Mathf.Repeat(aimIndicatorSpin + 38f * Time.deltaTime, 360f);
+        aimIndicatorObj.transform.SetPositionAndRotation(ringPos, Quaternion.Euler(0f, aimIndicatorSpin, 0f));
+
+        bool hasTarget = FindTargetAtPoint(delayedAimPoint) != null;
+        float baseRadius = aimIndicatorRadius > 0.01f ? aimIndicatorRadius : catchRadius;
+        float pulse = hasTarget
+            ? (1.06f + 0.04f * Mathf.Sin(Time.time * 8f))
+            : (1.00f + 0.02f * Mathf.Sin(Time.time * 4f));
+
+        // Pada mesh prosedural, tepi cincin luar berada di radius 0.90 dari quad unit (-1..1)
+        float scaleMultiplier = aimIndicatorPrefab == null ? (baseRadius / 0.90f) * pulse : baseRadius * pulse;
+        aimIndicatorObj.transform.localScale = Vector3.one * scaleMultiplier;
+
+        Color activeColor = hasTarget ? aimTargetLockedColor : aimNeutralColor;
+        ApplyAimIndicatorColor(activeColor);
+    }
+
+    private void HideAimLandingIndicator()
+    {
+        if (aimIndicatorObj != null && aimIndicatorObj.activeSelf)
+        {
+            aimIndicatorObj.SetActive(false);
+        }
+    }
+
+    private void EnsureAimIndicatorCreated()
+    {
+        if (aimIndicatorObj != null) return;
+
+        aimColorBlock ??= new MaterialPropertyBlock();
+
+        if (aimIndicatorPrefab != null)
+        {
+            aimIndicatorObj = Instantiate(aimIndicatorPrefab);
+            aimIndicatorObj.name = "LassoAimLandingIndicator";
+            StripCollidersFromIndicator(aimIndicatorObj);
+            aimIndicatorRenderers = aimIndicatorObj.GetComponentsInChildren<Renderer>(true);
+            aimIndicatorObj.SetActive(false);
+            return;
+        }
+
+        aimIndicatorObj = new GameObject("LassoAimLandingIndicator");
+        MeshFilter mf = aimIndicatorObj.AddComponent<MeshFilter>();
+        MeshRenderer mr = aimIndicatorObj.AddComponent<MeshRenderer>();
+
+        proceduralAimMesh = CreateAimQuadMesh();
+        mf.sharedMesh = proceduralAimMesh;
+
+        mr.sharedMaterial = GetAimRingMaterial();
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        mr.lightProbeUsage = LightProbeUsage.Off;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+        aimIndicatorRenderers = new Renderer[] { mr };
+        aimIndicatorObj.SetActive(false);
+    }
+
+    private void ApplyAimIndicatorColor(Color color)
+    {
+        if (aimIndicatorRenderers == null) return;
+        for (int i = 0; i < aimIndicatorRenderers.Length; i++)
+        {
+            Renderer r = aimIndicatorRenderers[i];
+            if (r == null) continue;
+            r.GetPropertyBlock(aimColorBlock);
+            aimColorBlock.SetColor(BaseColorId, color);
+            aimColorBlock.SetColor(LegacyColorId, color);
+            r.SetPropertyBlock(aimColorBlock);
+        }
+    }
+
+    private static void StripCollidersFromIndicator(GameObject go)
+    {
+        Collider[] cols = go.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < cols.Length; i++)
+        {
+            Destroy(cols[i]);
+        }
+    }
+
+    private static Mesh CreateAimQuadMesh()
+    {
+        Mesh mesh = new Mesh { name = "LassoAimLandingQuad" };
+        mesh.vertices = new[]
+        {
+            new Vector3(-1f, 0f, -1f),
+            new Vector3(-1f, 0f,  1f),
+            new Vector3( 1f, 0f,  1f),
+            new Vector3( 1f, 0f, -1f)
+        };
+        mesh.uv = new[]
+        {
+            new Vector2(0f, 0f),
+            new Vector2(0f, 1f),
+            new Vector2(1f, 1f),
+            new Vector2(1f, 0f)
+        };
+        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private static Material GetAimRingMaterial()
+    {
+        if (sharedAimRingMaterial != null) return sharedAimRingMaterial;
+
+        if (sharedAimRingTexture == null)
+        {
+            sharedAimRingTexture = CreateAimRingTexture();
+        }
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        bool isUrpParticles = shader != null;
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+
+        Material mat = new Material(shader)
+        {
+            name = "LassoAimLandingMat",
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", sharedAimRingTexture);
+        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", sharedAimRingTexture);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+
+        if (isUrpParticles)
+        {
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent + 5;
+        }
+
+        sharedAimRingMaterial = mat;
+        return sharedAimRingMaterial;
+    }
+
+    private static Texture2D CreateAimRingTexture()
+    {
+        const int size = 128;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, true, false)
+        {
+            name = "LassoAimRingProceduralTex",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        Color32[] pixels = new Color32[size * size];
+        float invHalf = 2f / size;
+
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y + 0.5f) * invHalf - 1f;
+            int row = y * size;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x + 0.5f) * invHalf - 1f;
+                float r = Mathf.Sqrt(nx * nx + ny * ny);
+                float angle = Mathf.Atan2(ny, nx);
+
+                // 1. Cincin luar tegas (putus-putus halus agar animasi putarnya terlihat jelas)
+                float outerBand = 1f - Mathf.Clamp01(Mathf.Abs(r - 0.90f) / 0.055f);
+                float dashWave = 0.72f + 0.28f * Mathf.Sin(angle * 8f);
+                float outerRing = Smooth01(outerBand) * dashWave;
+
+                // 2. Isi dalam transparan tipis agar area tangkap terlihat di atas air
+                float fillArea = r < 0.88f ? (1f - Smooth01((r - 0.80f) / 0.08f)) * 0.16f : 0f;
+
+                // 3. Titik pusat kecil di titik jatuh persis tali laso
+                float centerDot = 1f - Smooth01((r - 0.08f) / 0.045f);
+
+                float alpha = Mathf.Clamp01(Mathf.Max(outerRing, Mathf.Max(fillArea, centerDot)));
+                pixels[row + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+        }
+
+        tex.SetPixels32(pixels);
+        tex.Apply(true, true);
+        return tex;
+    }
+
+    private static float Smooth01(float t)
+    {
+        t = Mathf.Clamp01(t);
+        return t * t * (3f - 2f * t);
+    }
+
+    // ------------------------------------------------------------------ VISUAL TALI
 
     private Vector3 GetRopeOrigin()
     {
@@ -440,7 +730,6 @@ public class LassoController : NetworkBehaviour
                 float k = Mathf.Clamp01(slackRatio / 0.12f);
                 float taut = 1f - k * k * (3f - 2f * k);
 
-                // Modulasi ketegangan tali mengikuti denyut tangan (1___1___1)
                 if (pullingVisualActive)
                 {
                     taut *= Mathf.Lerp(0.70f, 1f, currentTugPulse);
@@ -478,10 +767,12 @@ public class LassoController : NetworkBehaviour
         }
     }
 
+    // ------------------------------------------------------------------ SERVER & LOGIKA LASSO
+
     [ServerRpc]
     private void ThrowLassoServerRpc(Vector3 landingPoint)
     {
-        if (!GameSpawner.IsMatchReady || netState.Value != LassoState.Idle) return;
+        if (!GameSpawner.IsMatchReady || RiverFinishGoal.HasFinished || netState.Value != LassoState.Idle) return;
 
         if (FlatDistance(transform.position, landingPoint) > lassoRange + 0.25f)
         {
@@ -512,6 +803,11 @@ public class LassoController : NetworkBehaviour
         float elapsed = 0f;
         while (elapsed < throwDuration)
         {
+            if (RiverFinishGoal.HasFinished)
+            {
+                StopPullAndReset(false);
+                yield break;
+            }
             elapsed += Time.deltaTime;
             netProgress.Value = Mathf.Clamp01(elapsed / throwDuration);
             yield return null;
@@ -548,6 +844,12 @@ public class LassoController : NetworkBehaviour
 
             while (netState.Value == LassoState.Pulling)
             {
+                if (RiverFinishGoal.HasFinished)
+                {
+                    StopPullAndReset(false);
+                    yield break;
+                }
+
                 if (boatController == null) boatController = FindFirstObjectByType<BoatController>();
 
                 if (latchedTrash != null && (!latchedTrash.IsSpawned || latchedTrash.IsCleared))
@@ -626,7 +928,6 @@ public class LassoController : NetworkBehaviour
                         netRopeLength.Value = Mathf.Max(0.5f, Mathf.Max(actualDist, netRopeLength.Value - reelDelta));
                     }
 
-                    // Ketegangan visual mengikuti irama 1___1___1
                     float freq = Mathf.Max(0.1f, EffectiveCadenceFreq);
                     float duty = Mathf.Clamp(EffectiveStrokeDuty, 0.15f, 0.85f);
                     float phase = Mathf.Repeat(serverPullHoldTime * freq, 1f);
@@ -732,7 +1033,12 @@ public class LassoController : NetworkBehaviour
 
     private Collider FindTargetAtPoint(Vector3 point)
     {
-        Collider[] hits = Physics.OverlapSphere(point, catchRadius);
+        // Gunakan kapsul vertikal di sekitar permukaan air agar batu tinggi maupun sampah mengapung tetap akurat terdeteksi
+        Collider[] hits = Physics.OverlapCapsule(
+            point + Vector3.down * 0.5f,
+            point + Vector3.up * 1.5f,
+            catchRadius);
+
         Collider closestTarget = null;
         float closestDist = float.MaxValue;
 
@@ -746,7 +1052,7 @@ public class LassoController : NetworkBehaviour
             TrashObstacle trashTarget = col.GetComponentInParent<TrashObstacle>();
             if (trashTarget != null && trashTarget.IsCleared) continue;
 
-            float dist = Vector3.Distance(point, col.ClosestPoint(point));
+            float dist = FlatDistance(point, col.ClosestPoint(point));
             if (dist < closestDist)
             {
                 closestDist = dist;

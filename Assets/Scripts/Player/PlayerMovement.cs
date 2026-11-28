@@ -225,8 +225,10 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         // Tahan seluruh pergerakan pemain sampai seluruh anggota tim selesai spawn
         if (!GameSpawner.IsMatchReady) return;
 
-        // Cegah input jalan WASD saat membidik/menarik laso, respawn, menu terbuka, atau sedang jatuh dari kapal
-        if (InputFocusGuard.CanAcceptInput && !isMovementLocked && !respawnLocked && !isFallingOff && !InGameMenuUI.ShouldLockMovement)
+        bool matchFinished = RiverFinishGoal.HasFinished;
+
+        // Cegah input jalan WASD saat membidik/menarik laso, respawn, menu terbuka, sedang jatuh, atau sudah menang
+        if (!matchFinished && InputFocusGuard.CanAcceptInput && !isMovementLocked && !respawnLocked && !isFallingOff && !InGameMenuUI.ShouldLockMovement)
         {
             HandleMovement();
         }
@@ -238,7 +240,10 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
             UpdateBoatSurfaceHeight();
         }
 
-        CheckIfStillOnBoat();
+        if (!matchFinished)
+        {
+            CheckIfStillOnBoat();
+        }
 
         if (isFallingOff)
         {
@@ -260,8 +265,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
 
         inputVector.Normalize();
 
-        // Gerak selalu relatif terhadap arah pandang kamera layar (W = selalu ke depan/atas layar),
-        // tidak terpengaruh oleh rotasi kapal yang berputar-putar.
         Vector3 camForward = Vector3.forward;
         Vector3 camRight = Vector3.right;
         Camera mainCam = Camera.main;
@@ -339,7 +342,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         float feetDist = GetFeetDistanceBelowPivot();
         float currentFeetY = transform.position.y - feetDist;
 
-        // Mulai SphereCast dari atas batas langkah kaki ke arah bawah untuk mencari permukaan tertinggi kapal
         float startY = currentFeetY + maxStepHeight + footProbeRadius + 0.25f;
         Vector3 origin = new Vector3(transform.position.x, startY, transform.position.z);
         float maxCastDist = maxStepHeight + footProbeRadius + 2.2f;
@@ -364,7 +366,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
             if (hit.collider.GetComponentInParent<BoatController>() == null) continue;
             if (hit.normal.y < 0.2f) continue;
 
-            // Abaikan permukaan yang lebih tinggi dari batas langkah pemain
             if (hit.point.y > currentFeetY + maxStepHeight) continue;
 
             if (hit.point.y > bestSurfaceY)
@@ -423,10 +424,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         EnableGravityClientRpc();
     }
 
-    /// <summary>
-    /// Dipanggil di Server oleh sistem ikan (IKnockbackable) untuk menghempaskan pemain dari kapal ke air.
-    /// Melepas laso jika sedang menancap agar kapal tidak tersangkut tali pemain yang terlempar.
-    /// </summary>
     public void ApplyFishKnockback(Vector3 knockbackVelocity)
     {
         if (!IsServer || !CanBeKnockedBack) return;
@@ -482,7 +479,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         remoteFallingOff = true;
         AudioManager.Instance?.PlaySFX("player_splash", 0.08f);
 
-        // Hanya pemilik yang mensimulasikan jatuh. Salinan di peer lain mengikuti NetworkTransform (kinematic).
         rb.isKinematic = !IsOwner;
         rb.interpolation = IsOwner ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
 
@@ -522,7 +518,7 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         waterEntryWatchTimer += Time.deltaTime;
         if (waterEntryWatchTimer > 8f)
         {
-            hasPlayedWaterEntryVfx = true; // pengaman: berhenti memantau
+            hasPlayedWaterEntryVfx = true;
             return;
         }
 
@@ -537,8 +533,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
             return;
         }
 
-        // Pemain baru dianggap nyemplung setelah terlihat di atas air lalu menembus permukaan
-        // (cadangan: bila sudah di bawah waterY atau tak pernah terlihat di atas triggerY setelah jeda singkat, tetap mainkan).
         if (!waterEntrySawAbove && pos.y > waterY && waterEntryWatchTimer < 0.35f) return;
 
         hasPlayedWaterEntryVfx = true;
@@ -634,11 +628,9 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
             yield break;
         }
 
-        // 1) Hilang (invisible) di semua client
         netHidden.Value = true;
         ResetPhysicsClientRpc();
 
-        // 2) Pindah ke kapal & minta owner teleport ke titik respawn
         Vector3 localSpawn = PickSpawnLocalPosition(boat);
         if (transform.parent != boat.transform)
         {
@@ -653,7 +645,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
 
         yield return new WaitForSeconds(hiddenDuration);
 
-        // 3) Muncul (invisible -> visible). Owner membuka kunci gerak setelah animasi selesai.
         netOffBoat.Value = false;
         netHidden.Value = false;
 
@@ -739,10 +730,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
 
     // ------------------------------------------------------------------ VISUAL (hilang / muncul)
 
-    /// <summary>
-    /// Dipanggil ketika model visual karakter diganti (mis. oleh PlayerCharacterAppearance)
-    /// agar efek sembunyi/muncul respawn menyertakan mesh karakter baru.
-    /// </summary>
     public void RefreshVisualCache()
     {
         CacheVisuals();
@@ -754,9 +741,9 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         var list = new List<Renderer>();
         foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
         {
-            if (r is LineRenderer) continue;                                  // garis bidik laso
-            if (r.GetComponentInParent<VerletRopeVisual>() != null) continue; // tali 3D + kait
-            if (r.GetComponent<TMPro.TMP_Text>() != null) continue;           // nametag diatur PlayerNameTag sendiri
+            if (r is LineRenderer) continue;
+            if (r.GetComponentInParent<VerletRopeVisual>() != null) continue;
+            if (r.GetComponent<TMPro.TMP_Text>() != null) continue;
             list.Add(r);
         }
         hideRenderers = list.ToArray();
@@ -798,7 +785,7 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
 
     private void OnHiddenChanged(bool previous, bool hidden)
     {
-        hasPlayedWaterEntryVfx = true; // berhenti memantau cipratan (fase respawn)
+        hasPlayedWaterEntryVfx = true;
         if (appearCoroutine != null)
         {
             StopCoroutine(appearCoroutine);

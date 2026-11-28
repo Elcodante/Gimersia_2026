@@ -8,6 +8,7 @@ using UnityEngine;
 /// - Memanfaatkan FishAttackScheduler dengan profil berbeda untuk mode Solo (lebih jarang) vs Multiplayer.
 /// - Server memilih target pemain secara acak, menyinkronkan lintasan via 1 ClientRpc ringan,
 ///   memverifikasi benturan di server, lalu memicu knockback pemain &amp; efek terpental pada ikan.
+/// - Otomatis berhenti total dan menonaktifkan seluruh ikan saat garis finis tercapai.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FishEventController : NetworkBehaviour
@@ -82,7 +83,6 @@ public sealed class FishEventController : NetworkBehaviour
     private Rigidbody cachedBoatRb;
     private float referenceScanTimer;
 
-    // Reusable buffer agar 0 alokasi GC di Update
     private readonly List<PlayerMovement> eligiblePlayers = new List<PlayerMovement>(8);
     private PlayerMovement[] playerCache = new PlayerMovement[0];
     private float playerCacheRefreshTimer;
@@ -101,18 +101,31 @@ public sealed class FishEventController : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         pacingAppliedForMatch = false;
+        RiverFinishGoal.OnGoalReached += HandleGoalReached;
 
         if (IsServer)
         {
             RefreshSceneReferences();
             RefreshPlayerCache();
         }
+
+        if (RiverFinishGoal.HasFinished)
+        {
+            HandleGoalReached(0f);
+        }
     }
 
     public override void OnNetworkDespawn()
     {
+        RiverFinishGoal.OnGoalReached -= HandleGoalReached;
         pacingAppliedForMatch = false;
         pool?.ReleaseAll();
+    }
+
+    private void HandleGoalReached(float _)
+    {
+        pool?.ReleaseAll();
+        enabled = false;
     }
 
     private void Update()
@@ -221,14 +234,12 @@ public sealed class FishEventController : NetworkBehaviour
 
         if (!pool.TryAcquire(out int slotIndex, out _)) return;
 
-        // Pilih target pemain secara acak di atas kapal (berfungsi untuk Solo maupun Multiplayer)
         PlayerMovement targetPlayer = eligiblePlayers[Random.Range(0, eligiblePlayers.Count)];
         Vector3 targetPos = targetPlayer.KnockbackPosition;
 
         float telegraphDuration = Random.Range(minTelegraphDuration, maxTelegraphDuration);
         float flightDuration = Random.Range(minFlightDuration, maxFlightDuration);
 
-        // Prediksi ringan posisi target berdasarkan kecepatan gerak kapal agar lompatan akurat
         if (cachedBoatRb != null && boatVelocityLead > 0.01f)
         {
             float tHit = 1f / (1f + overshootRatio);
@@ -238,11 +249,9 @@ public sealed class FishEventController : NetworkBehaviour
             targetPos += boatVel * (leadTime * boatVelocityLead);
         }
 
-        // Ambil ketinggian permukaan air dari RiverPath di posisi target
         float waterY = targetPos.y - 0.8f;
         Vector3 spawnPos = PickUnderwaterSpawnPoint(targetPos, ref waterY);
 
-        // Variasi acak ketinggian & sedikit offset target agar tiap serangan dinamis
         float extraApex = Random.Range(0.1f, 0.75f);
         FishTrajectory trajectory = FishTrajectory.BuildThroughTarget(
             spawnPos,
@@ -279,7 +288,6 @@ public sealed class FishEventController : NetworkBehaviour
         Vector3 offset = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad)) * radius;
         Vector3 candidate = new Vector3(targetPos.x + offset.x, waterY - submergeDepth, targetPos.z + offset.z);
 
-        // Jika kandidat keluar terlalu jauh dari lebar sungai, balikkan arahnya ke sisi sungai yang lebih lega
         if (hasRiver)
         {
             RiverPath.Sample candSample = cachedRiver.SampleAt(candidate);
@@ -316,7 +324,6 @@ public sealed class FishEventController : NetworkBehaviour
                 if (!player.CanBeKnockedBack) continue;
 
                 Vector3 delta = player.KnockbackPosition - fishPos;
-                // Toleransi vertikal sedikit lebih longgar karena tinggi kapsul pemain ~2m
                 delta.y *= 0.65f;
 
                 if (delta.sqrMagnitude <= hitRadiusSqr)
@@ -338,11 +345,9 @@ public sealed class FishEventController : NetworkBehaviour
             hitDir = hitDir.sqrMagnitude > 0.001f ? hitDir.normalized : Vector3.forward;
         }
 
-        // Hempaskan pemain keluar dari kapal ke arah dorongan ikan + sedikit angkat ke atas
         Vector3 knockbackVelocity = hitDir * knockbackHorizontalSpeed + Vector3.up * knockbackUpwardSpeed;
         hitPlayer.ApplyFishKnockback(knockbackVelocity);
 
-        // Hitung arah pantulan ikan (terpental ke belakang + menyamping acak + memantul ke atas lalu jatuh ke air)
         Vector3 side = Vector3.Cross(Vector3.up, hitDir);
         float sideKick = Random.Range(-0.55f, 0.55f);
         Vector3 bounceVel = (-hitDir + side * sideKick).normalized * fishBounceBackSpeed + Vector3.up * fishBounceUpSpeed;
@@ -360,7 +365,7 @@ public sealed class FishEventController : NetworkBehaviour
         float telegraphDuration,
         float flightDuration)
     {
-        if (pool == null) return;
+        if (pool == null || RiverFinishGoal.HasFinished) return;
 
         FishProjectile fish = pool.MarkSlotActive(slotIndex);
         if (fish == null) return;
@@ -379,7 +384,7 @@ public sealed class FishEventController : NetworkBehaviour
     [ClientRpc]
     private void DeflectFishClientRpc(byte slotIndex, Vector3 hitPosition, Vector3 bounceVelocity)
     {
-        if (pool == null) return;
+        if (pool == null || RiverFinishGoal.HasFinished) return;
 
         FishProjectile fish = pool.GetSlot(slotIndex);
         if (fish != null)

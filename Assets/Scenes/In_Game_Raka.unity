@@ -1965,93 +1965,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HookableTarget
   canBeHooked: 1
---- !u!1001 &151970776
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1564361230}
-    m_Modifications:
-    - target: {fileID: 2648485503274465153, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_Name
-      value: StaticTrash_007_Sampah AH 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 2648485503274465153, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_TagString
-      value: Sampah
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -417.89288
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 5.4500065
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -344.91953
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: -0.5145739
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0.8574461
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2648485503274465153, guid: 14c7998cd627276479ba68353042e628, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 151970779}
-  m_SourcePrefab: {fileID: 100100000, guid: 14c7998cd627276479ba68353042e628, type: 3}
---- !u!4 &151970777 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7269289385548840250, guid: 14c7998cd627276479ba68353042e628, type: 3}
-  m_PrefabInstance: {fileID: 151970776}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &151970778 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2648485503274465153, guid: 14c7998cd627276479ba68353042e628, type: 3}
-  m_PrefabInstance: {fileID: 151970776}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &151970779
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 151970778}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3ef21ded41664dac81d07129674c5930, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HookableTarget
-  canBeHooked: 0
 --- !u!1 &156172132
 GameObject:
   m_ObjectHideFlags: 0
@@ -7138,8 +7051,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CameraTracker
   playerRadius: 1.5
   boatFallbackRadius: 4.5
+  boatAnchorWeight: 2
+  playerOnBoatWeight: 0.45
   weightBlendSpeed: 5
   rescanInterval: 0.5
+  maxHorizontalBoatOffset: 6.5
+  maxVerticalBoatOffset: 3.2
 --- !u!1 &692779900
 GameObject:
   m_ObjectHideFlags: 0
@@ -12256,6 +12173,7 @@ MonoBehaviour:
   timeText: {fileID: 0}
   returnMenuButton: {fileID: 0}
   returnToMenuController: {fileID: 0}
+  showDelaySeconds: 2.2
   fontAsset: {fileID: 11400000, guid: cf7aeda206acd4941b65c72c22cb4c17, type: 2}
   victoryTitle: SELAMAT! SAMPAI DI TUJUAN!
   returnButtonLabel: Kembali ke Menu Utama
@@ -16518,7 +16436,6 @@ Transform:
   - {fileID: 1471769437}
   - {fileID: 2031298694}
   - {fileID: 1510625700}
-  - {fileID: 151970777}
   - {fileID: 545378484}
   - {fileID: 1522475200}
   - {fileID: 1735824447}
@@ -18881,6 +18798,7 @@ MonoBehaviour:
   lookAheadDistance: 14
   lookAheadBlend: 0.65
   enableIntroFlyover: 1
+  enableVictoryOrbitCamera: 1
   yawSmoothTime: 0.85
   maxYawSpeed: 55
   sampleInterval: 0.08
