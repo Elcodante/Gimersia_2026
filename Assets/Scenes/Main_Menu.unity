@@ -3848,15 +3848,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuEntrance
   items:
-  - target: {fileID: 1534215956}
+  - target: {fileID: 1165973966}
     delay: 1
+    duration: 0.45
+    startOffset: {x: 0, y: -55}
+    startScale: 0.94
+    startRotationZ: 0
+    useBounce: 1
+  - target: {fileID: 1534215956}
+    delay: 2
     duration: 0
     startOffset: {x: 0, y: -55}
     startScale: 0.94
     startRotationZ: 0
     useBounce: 1
   - target: {fileID: 407320511}
-    delay: 2
+    delay: 2.5
     duration: 0
     startOffset: {x: 0, y: -55}
     startScale: 0.94
@@ -4193,7 +4200,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -4676,9 +4683,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Mouse Right\t: Melepaskan tali\nMouse Left\t: Melempar tali\nF\t\t\t:
-    Menarik tali\nG\t\t\t: Mengendorkan tali\nW\t\t\t: Maju\nA\t\t\t: Kiri\nS\t\t\t:
-    Mundur\nD\t\t\t: Kiri"
+  m_text: "Mouse Right\t: Release rope\nMouse Left\t: Throw rope\nF\t\t\t: Pull rope\nG\t\t\t:
+    Slack rope\nW\t\t\t: Forward\nA\t\t\t: Left\nS\t\t\t: Backward\nD\t\t\t: Right"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cf7aeda206acd4941b65c72c22cb4c17, type: 2}
   m_sharedMaterial: {fileID: -6062803031120298315, guid: cf7aeda206acd4941b65c72c22cb4c17, type: 2}

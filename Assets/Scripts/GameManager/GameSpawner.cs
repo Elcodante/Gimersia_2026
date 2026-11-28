@@ -479,15 +479,15 @@ public class GameSpawner : NetworkBehaviour
             {
                 if (!localWorldReady)
                 {
-                    waitingStatusText.text = "Menyiapkan dunia sungai...";
+                    waitingStatusText.text = "Preparing the river world...";
                 }
                 else
                 {
                     int ready = ReadyPlayerCount.Value;
                     int expected = Mathf.Max(1, ExpectedPlayerCount.Value);
                     waitingStatusText.text = expected > 1
-                        ? $"Menunggu semua pemain siap... ({ready}/{expected})"
-                        : "Menyiapkan permainan...";
+                        ? $"Waiting for all players... ({ready}/{expected})"
+                        : "Preparing the game...";
                 }
             }
         }
@@ -495,7 +495,7 @@ public class GameSpawner : NetworkBehaviour
         {
             if (waitingStatusText != null)
             {
-                waitingStatusText.text = "Semua pemain siap!";
+                waitingStatusText.text = "All players ready!";
             }
 
             if (hideOverlayCoroutine != null) StopCoroutine(hideOverlayCoroutine);
@@ -561,7 +561,7 @@ public class GameSpawner : NetworkBehaviour
         waitingStatusText.fontStyle = FontStyles.Bold;
         waitingStatusText.alignment = TextAlignmentOptions.Center;
         waitingStatusText.color = Color.white;
-        waitingStatusText.text = "Menyiapkan permainan...";
+        waitingStatusText.text = "Preparing the game...";
         waitingStatusText.raycastTarget = false;
 
         RectTransform txtRt = waitingStatusText.rectTransform;

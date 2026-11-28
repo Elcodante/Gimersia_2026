@@ -595,6 +595,7 @@ public sealed class WaterSplashVFX : MonoBehaviour
 
         if (shader == null) shader = Shader.Find("Sprites/Default");
         if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (shader == null) return null;
 
         Material mat = new Material(shader)
         {

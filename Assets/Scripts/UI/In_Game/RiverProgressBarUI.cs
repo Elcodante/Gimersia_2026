@@ -194,7 +194,7 @@ public class RiverProgressBarUI : MonoBehaviour
 
         if (isGoalReached)
         {
-            statusText.text = "TUJUAN TERCAPAI! 100%";
+            statusText.text = "GOAL REACHED! 100%";
         }
         else if (meters >= 1000)
         {

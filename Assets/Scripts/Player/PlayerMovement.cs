@@ -228,7 +228,7 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
         bool matchFinished = RiverFinishGoal.HasFinished;
 
         // Cegah input jalan WASD saat membidik/menarik laso, respawn, menu terbuka, sedang jatuh, atau sudah menang
-        if (!matchFinished && InputFocusGuard.CanAcceptInput && !isMovementLocked && !respawnLocked && !isFallingOff && !InGameMenuUI.ShouldLockMovement)
+        if (!matchFinished && InputFocusGuard.CanAcceptInput && !isMovementLocked && !respawnLocked && !isFallingOff && !InGameMenuUI.ShouldLockMovement && !RiverTutorialUI.IsSoloPauseActive)
         {
             HandleMovement();
         }

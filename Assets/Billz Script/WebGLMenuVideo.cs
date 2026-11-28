@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.Video;
 
@@ -7,21 +6,38 @@ public class WebGLMenuVideo : MonoBehaviour
     [SerializeField] private VideoPlayer videoPlayer;
     [SerializeField] private string videoFileName = "mainmenu.mp4";
 
+    private void Awake()
+    {
+        if (videoPlayer == null)
+        {
+            videoPlayer = GetComponent<VideoPlayer>();
+        }
+    }
+
     private void Start()
     {
-        videoPlayer.source = VideoSource.Url;
+        if (videoPlayer == null || string.IsNullOrWhiteSpace(videoFileName)) return;
 
-        videoPlayer.url =
-            Application.streamingAssetsPath + "/" + videoFileName;
+        videoPlayer.source = VideoSource.Url;
+        videoPlayer.url = Application.streamingAssetsPath.TrimEnd('/') + "/" + videoFileName.TrimStart('/');
 
         videoPlayer.playOnAwake = false;
         videoPlayer.isLooping = true;
+        videoPlayer.waitForFirstFrame = false;
+        videoPlayer.skipOnDrop = true;
         videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
 
         videoPlayer.prepareCompleted += OnVideoPrepared;
         videoPlayer.errorReceived += OnVideoError;
 
         videoPlayer.Prepare();
+    }
+
+    private void OnDestroy()
+    {
+        if (videoPlayer == null) return;
+        videoPlayer.prepareCompleted -= OnVideoPrepared;
+        videoPlayer.errorReceived -= OnVideoError;
     }
 
     private void OnVideoPrepared(VideoPlayer player)
