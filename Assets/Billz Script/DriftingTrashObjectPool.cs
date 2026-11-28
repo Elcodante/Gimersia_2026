@@ -191,33 +191,78 @@ public sealed class DriftingTrashObjectPool
 
     private static void StripIncompatibleScripts(GameObject go)
     {
-        // Hapus NetworkObject & script sampah statis/hook jika prefab yang dimasukkan juga dipakai di scene
-        NetworkBehaviour[] netBehaviours = go.GetComponentsInChildren<NetworkBehaviour>(true);
-        for (int i = 0; i < netBehaviours.Length; i++)
+        // Hapus komponen dependen (mis. HookableSweepHighlight yang mewajibkan HookableTarget) lebih dulu
+        // agar Object.DestroyImmediate tidak memicu error RequireComponent di Console.
+        HookableSweepHighlight[] highlights = go.GetComponentsInChildren<HookableSweepHighlight>(true);
+        for (int i = 0; i < highlights.Length; i++)
         {
-            Object.DestroyImmediate(netBehaviours[i]);
+            if (highlights[i] != null)
+            {
+                Object.DestroyImmediate(highlights[i]);
+            }
+        }
+
+        // Hapus NetworkBehaviour, NetworkObject, dan MonoBehaviour dalam urutan aman terhadap RequireComponent
+        for (int pass = 0; pass < 4; pass++)
+        {
+            MonoBehaviour[] behaviours = go.GetComponentsInChildren<MonoBehaviour>(true);
+            if (behaviours.Length == 0) break;
+
+            bool removedAny = false;
+            for (int i = behaviours.Length - 1; i >= 0; i--)
+            {
+                MonoBehaviour mb = behaviours[i];
+                if (mb == null || HasActiveDependent(mb, behaviours)) continue;
+                Object.DestroyImmediate(mb);
+                removedAny = true;
+            }
+
+            if (!removedAny) break;
         }
 
         NetworkObject[] netObjects = go.GetComponentsInChildren<NetworkObject>(true);
         for (int i = 0; i < netObjects.Length; i++)
         {
-            Object.DestroyImmediate(netObjects[i]);
-        }
-
-        MonoBehaviour[] behaviours = go.GetComponentsInChildren<MonoBehaviour>(true);
-        for (int i = 0; i < behaviours.Length; i++)
-        {
-            if (behaviours[i] != null)
+            if (netObjects[i] != null)
             {
-                Object.DestroyImmediate(behaviours[i]);
+                Object.DestroyImmediate(netObjects[i]);
             }
         }
 
         Rigidbody[] bodies = go.GetComponentsInChildren<Rigidbody>(true);
         for (int i = 0; i < bodies.Length; i++)
         {
-            Object.DestroyImmediate(bodies[i]);
+            if (bodies[i] != null)
+            {
+                Object.DestroyImmediate(bodies[i]);
+            }
         }
+    }
+
+    private static bool HasActiveDependent(MonoBehaviour candidate, MonoBehaviour[] allBehaviours)
+    {
+        System.Type candidateType = candidate.GetType();
+        GameObject owner = candidate.gameObject;
+
+        for (int i = 0; i < allBehaviours.Length; i++)
+        {
+            MonoBehaviour other = allBehaviours[i];
+            if (other == null || other == candidate || other.gameObject != owner) continue;
+
+            object[] attrs = other.GetType().GetCustomAttributes(typeof(RequireComponent), true);
+            for (int a = 0; a < attrs.Length; a++)
+            {
+                RequireComponent req = (RequireComponent)attrs[a];
+                if ((req.m_Type0 != null && req.m_Type0.IsAssignableFrom(candidateType)) ||
+                    (req.m_Type1 != null && req.m_Type1.IsAssignableFrom(candidateType)) ||
+                    (req.m_Type2 != null && req.m_Type2.IsAssignableFrom(candidateType)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static List<Collider> PrepareColliders(GameObject root, GameObject visual)

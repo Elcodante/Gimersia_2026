@@ -51,9 +51,9 @@ public class RiverIntroCamera : MonoBehaviour
 
     [Header("Teks Keterangan Singkat (Opsional)")]
     [SerializeField] private bool showIntroCaption = true;
-    [SerializeField] private string goalCaptionTitle = "TUJUAN AKHIR";
-    [SerializeField] private string goalCaptionSubtitle = "Capai Bebek di hulu sungai!";
-    [SerializeField] private string glideCaptionSubtitle = "Menuju kapal...";
+    [SerializeField] private string goalCaptionTitle = "FINAL GOAL";
+    [SerializeField] private string goalCaptionSubtitle = "Reach the Duck upstream!";
+    [SerializeField] private string glideCaptionSubtitle = "Heading to the boat...";
 
     /// <summary>Total durasi intro yang disinkronkan dengan GameSpawner di Server.</summary>
     public float TotalDuration => holdAtGoalDuration + riverGlideDuration + settleAtBoatDuration;

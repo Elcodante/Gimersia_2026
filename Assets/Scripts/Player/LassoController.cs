@@ -1,6 +1,7 @@
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
@@ -257,6 +258,7 @@ public class LassoController : NetworkBehaviour
         if (!GameSpawner.IsMatchReady ||
             RiverFinishGoal.HasFinished ||
             InGameMenuUI.IsMenuOpen ||
+            RiverTutorialUI.IsSoloPauseActive ||
             (playerMovement != null && (playerMovement.IsRespawning || playerMovement.IsOffBoatOrRespawning)))
         {
             isLocalAiming = false;
@@ -267,7 +269,8 @@ public class LassoController : NetworkBehaviour
 
         if (currentState == LassoState.Idle && !isLocalAiming)
         {
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+                (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
             {
                 isLocalAiming = true;
                 delayedAimPoint = GetCursorWorldPoint();
@@ -589,6 +592,7 @@ public class LassoController : NetworkBehaviour
         Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
         bool isUrpParticles = shader != null;
         if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
 
         Material mat = new Material(shader)
         {

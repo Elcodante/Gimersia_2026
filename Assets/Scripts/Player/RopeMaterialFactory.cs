@@ -68,6 +68,8 @@ public static class RopeMaterialFactory
     {
         Shader sh = Shader.Find("Universal Render Pipeline/Lit");
         if (sh == null) sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        if (sh == null) return null;
 
         var m = new Material(sh) { name = "Rope" };
 
