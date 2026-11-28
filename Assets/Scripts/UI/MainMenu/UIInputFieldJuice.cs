@@ -15,6 +15,9 @@ public class UIInputFieldJuice : MonoBehaviour
     [SerializeField] private float shakeMagnitude = 12f;
     [SerializeField] private Color errorFlashColor = new Color(1f, 0.45f, 0.45f, 1f);
 
+    [Header("Audio")]
+    [SerializeField] private string focusSfxId = "ui_hover";
+
     private TMP_InputField inputField;
     private RectTransform rectTransform;
     private Graphic targetGraphic;
@@ -80,6 +83,11 @@ public class UIInputFieldJuice : MonoBehaviour
     {
         CaptureBaseIfNeeded();
         isFocused = true;
+
+        if (!string.IsNullOrEmpty(focusSfxId) && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySFX(focusSfxId, 0.05f);
+        }
     }
 
     private void HandleDeselect(string _)

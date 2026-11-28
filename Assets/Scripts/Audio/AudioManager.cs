@@ -30,11 +30,19 @@ public class AudioManager : MonoBehaviour
     private const string BGM_KEY = "Audio_BgmVolume";
     private const string SFX_KEY = "Audio_SfxVolume";
 
+    private AudioSource sustainedSfxSource;
+
     private Dictionary<string, SoundEntry> bgmLookup;
     private Dictionary<string, SoundEntry> sfxLookup;
 
     private string currentBgmId = string.Empty;
     private float currentBgmBaseVolume = 1f;
+
+    private string currentSustainedSfxId = string.Empty;
+    private float currentSustainedBaseVolume = 1f;
+    private float sustainedFadeOutRemaining = 0f;
+    private float sustainedFadeOutDuration = 0f;
+    private float sustainedFadeStartVolume = 0f;
 
     public float MasterVolume { get; private set; } = 1f;
     public float BgmVolume { get; private set; } = 0.8f;
@@ -85,6 +93,14 @@ public class AudioManager : MonoBehaviour
         sfxSource.loop = false;
         sfxSource.playOnAwake = false;
         sfxSource.spatialBlend = 0f; // 2D Audio
+
+        if (sustainedSfxSource == null)
+        {
+            sustainedSfxSource = gameObject.AddComponent<AudioSource>();
+        }
+        sustainedSfxSource.loop = false;
+        sustainedSfxSource.playOnAwake = false;
+        sustainedSfxSource.spatialBlend = 0f; // 2D Audio
     }
 
     private void BuildLookups()
@@ -127,6 +143,7 @@ public class AudioManager : MonoBehaviour
         MasterVolume = Mathf.Clamp01(value);
         PlayerPrefs.SetFloat(MASTER_KEY, MasterVolume);
         ApplyBgmVolume();
+        ApplySustainedSfxVolume();
         OnVolumeChanged?.Invoke();
     }
 
@@ -142,6 +159,7 @@ public class AudioManager : MonoBehaviour
     {
         SfxVolume = Mathf.Clamp01(value);
         PlayerPrefs.SetFloat(SFX_KEY, SfxVolume);
+        ApplySustainedSfxVolume();
         OnVolumeChanged?.Invoke();
     }
 
@@ -150,6 +168,14 @@ public class AudioManager : MonoBehaviour
         if (bgmSource != null)
         {
             bgmSource.volume = currentBgmBaseVolume * BgmVolume * MasterVolume;
+        }
+    }
+
+    private void ApplySustainedSfxVolume()
+    {
+        if (sustainedSfxSource != null && sustainedSfxSource.isPlaying && sustainedFadeOutRemaining <= 0f)
+        {
+            sustainedSfxSource.volume = currentSustainedBaseVolume * SfxVolume * MasterVolume;
         }
     }
 
@@ -206,6 +232,85 @@ public class AudioManager : MonoBehaviour
 
         sfxSource.pitch = entry.pitch + UnityEngine.Random.Range(-randomPitchRange, randomPitchRange);
         sfxSource.PlayOneShot(entry.clip, finalVolume);
+    }
+
+    /// <summary>
+    /// Plays an SFX on a dedicated stoppable channel (useful for hold/aim sounds that must stop when the action ends).
+    /// </summary>
+    public void PlaySustainedSFX(string id, float randomPitchRange = 0f, bool loop = false)
+    {
+        if (string.IsNullOrWhiteSpace(id) || sustainedSfxSource == null) return;
+
+        string key = id.Trim();
+        if (!sfxLookup.TryGetValue(key, out SoundEntry entry))
+        {
+            Debug.LogWarning($"[AudioManager] SFX dengan ID '{id}' tidak ditemukan di sfxList.");
+            return;
+        }
+
+        float finalVolume = entry.baseVolume * SfxVolume * MasterVolume;
+        if (finalVolume <= 0.001f) return;
+
+        sustainedFadeOutRemaining = 0f;
+        currentSustainedSfxId = key;
+        currentSustainedBaseVolume = entry.baseVolume;
+
+        sustainedSfxSource.Stop();
+        sustainedSfxSource.clip = entry.clip;
+        sustainedSfxSource.loop = loop;
+        sustainedSfxSource.pitch = entry.pitch + UnityEngine.Random.Range(-randomPitchRange, randomPitchRange);
+        sustainedSfxSource.volume = finalVolume;
+        sustainedSfxSource.Play();
+    }
+
+    /// <summary>
+    /// Stops or fades out the sustained SFX channel when its owning action finishes or cancels.
+    /// </summary>
+    public void StopSustainedSFX(string id = null, float fadeOutDuration = 0.06f)
+    {
+        if (sustainedSfxSource == null || !sustainedSfxSource.isPlaying)
+        {
+            currentSustainedSfxId = string.Empty;
+            sustainedFadeOutRemaining = 0f;
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(id) && !currentSustainedSfxId.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (fadeOutDuration <= 0.001f)
+        {
+            sustainedSfxSource.Stop();
+            sustainedSfxSource.volume = 0f;
+            currentSustainedSfxId = string.Empty;
+            sustainedFadeOutRemaining = 0f;
+            return;
+        }
+
+        if (sustainedFadeOutRemaining > 0f) return;
+
+        sustainedFadeOutDuration = fadeOutDuration;
+        sustainedFadeOutRemaining = fadeOutDuration;
+        sustainedFadeStartVolume = sustainedSfxSource.volume;
+    }
+
+    private void Update()
+    {
+        if (sustainedFadeOutRemaining <= 0f || sustainedSfxSource == null) return;
+
+        sustainedFadeOutRemaining -= Time.unscaledDeltaTime;
+        if (sustainedFadeOutRemaining <= 0f)
+        {
+            sustainedSfxSource.Stop();
+            sustainedSfxSource.volume = 0f;
+            currentSustainedSfxId = string.Empty;
+            sustainedFadeOutRemaining = 0f;
+            return;
+        }
+
+        sustainedSfxSource.volume = sustainedFadeStartVolume * Mathf.Clamp01(sustainedFadeOutRemaining / sustainedFadeOutDuration);
     }
 
     private void OnApplicationQuit()

@@ -31,7 +31,7 @@ public sealed class FishProjectile : MonoBehaviour
     [SerializeField, Range(0f, 25f)] private float wiggleAngle = 9f;
 
     [Header("Audio (ID di AudioManager)")]
-    [SerializeField] private string splashSfxId = "player_splash";
+    [SerializeField] private string splashSfxId = "fish_splash";
 
     [Header("Partikel Air")]
     [Tooltip("Skala cipratan saat ikan menembus permukaan air untuk melompat.")]

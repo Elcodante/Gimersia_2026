@@ -20835,7 +20835,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   goalRadius: 17.7
   fallbackCheckInterval: 0.25
-  victorySfxId: trash_clear
+  victorySfxId: victory_goal
   IsGoalReached:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -21533,7 +21533,7 @@ MonoBehaviour:
   knockbackUpwardSpeed: 4.6
   fishBounceBackSpeed: 6.5
   fishBounceUpSpeed: 6.2
-  hitImpactSfxId: boat_impact
+  hitImpactSfxId: fish_hit
 --- !u!1001 &1995000200
 PrefabInstance:
   m_ObjectHideFlags: 0

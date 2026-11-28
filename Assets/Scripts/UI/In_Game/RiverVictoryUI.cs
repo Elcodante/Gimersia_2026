@@ -52,6 +52,10 @@ public class RiverVictoryUI : MonoBehaviour
 
         if (returnMenuButton != null)
         {
+            if (returnMenuButton.GetComponent<UIButtonJuice>() == null)
+            {
+                returnMenuButton.gameObject.AddComponent<UIButtonJuice>();
+            }
             returnMenuButton.onClick.AddListener(HandleReturnToMenuClicked);
         }
     }
@@ -105,7 +109,7 @@ public class RiverVictoryUI : MonoBehaviour
 
     private void HandleReturnToMenuClicked()
     {
-        if (AudioManager.Instance != null)
+        if ((returnMenuButton == null || returnMenuButton.GetComponent<UIButtonJuice>() == null) && AudioManager.Instance != null)
         {
             AudioManager.Instance.PlaySFX("ui_click", 0.05f);
         }
@@ -241,6 +245,10 @@ public class RiverVictoryUI : MonoBehaviour
         btnImg.color = new Color(0.20f, 0.68f, 0.52f, 1f);
 
         returnMenuButton = btnGo.GetComponent<Button>();
+        if (btnGo.GetComponent<UIButtonJuice>() == null)
+        {
+            btnGo.AddComponent<UIButtonJuice>();
+        }
         ColorBlock colors = returnMenuButton.colors;
         colors.normalColor = Color.white;
         colors.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);

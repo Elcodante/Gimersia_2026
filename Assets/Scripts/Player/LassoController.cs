@@ -75,6 +75,14 @@ public class LassoController : NetworkBehaviour
     [SerializeField] private float throwDuration = 0.2f;
     [SerializeField] private float retractDuration = 0.45f;
 
+    [Header("Audio Lasso")]
+    [SerializeField] private string aimSfxId = "lasso_aim";
+    [SerializeField] private float aimSfxCooldown = 0.25f;
+    [SerializeField] private float aimSfxFadeOutDuration = 0.06f;
+    [SerializeField] private bool loopAimSfx = false;
+    private float lastAimSfxTime = -10f;
+    private bool wasLocalAiming = false;
+
     private LineRenderer lineRenderer;
     private BoatController boatController;
     private PlayerMovement playerMovement;
@@ -160,11 +168,17 @@ public class LassoController : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        StopAimAudioImmediate();
         HideAimLandingIndicator();
         if (IsServer && boatController != null)
         {
             boatController.ClearPlayerInputs(OwnerClientId);
         }
+    }
+
+    private void OnDisable()
+    {
+        StopAimAudioImmediate();
     }
 
     private void OnDestroy()
@@ -192,13 +206,44 @@ public class LassoController : NetworkBehaviour
         {
             HandleOwnerInput();
             UpdateMovementLock();
+            SyncAimAudioState();
         }
         else if (IsOwner)
         {
             isLocalAiming = false;
+            SyncAimAudioState();
         }
 
         UpdatePullRhythmVisuals();
+    }
+
+    private void SyncAimAudioState()
+    {
+        if (isLocalAiming == wasLocalAiming) return;
+
+        wasLocalAiming = isLocalAiming;
+        if (isLocalAiming)
+        {
+            if (!string.IsNullOrEmpty(aimSfxId) && Time.unscaledTime - lastAimSfxTime >= aimSfxCooldown)
+            {
+                lastAimSfxTime = Time.unscaledTime;
+                AudioManager.Instance?.PlaySustainedSFX(aimSfxId, 0.06f, loopAimSfx);
+            }
+        }
+        else
+        {
+            AudioManager.Instance?.StopSustainedSFX(aimSfxId, aimSfxFadeOutDuration);
+        }
+    }
+
+    private void StopAimAudioImmediate()
+    {
+        isLocalAiming = false;
+        if (wasLocalAiming)
+        {
+            wasLocalAiming = false;
+            AudioManager.Instance?.StopSustainedSFX(aimSfxId, 0f);
+        }
     }
 
     private void LateUpdate()

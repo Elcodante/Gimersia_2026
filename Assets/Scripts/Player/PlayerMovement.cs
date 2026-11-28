@@ -441,7 +441,6 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
     {
         BeginWaterEntryWatch();
         remoteFallingOff = true;
-        AudioManager.Instance?.PlaySFX("player_splash", 0.08f);
 
         rb.isKinematic = !IsOwner;
         rb.interpolation = IsOwner ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
@@ -537,6 +536,7 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
 
         hasPlayedWaterEntryVfx = true;
         WaterSplashVFX.PlayEntrySplash(new Vector3(pos.x, waterY + 0.03f, pos.z), splashEffectScale);
+        AudioManager.Instance?.PlaySFX("player_splash", 0.08f);
     }
 
     private bool TryGetWaterSurfaceY(Vector3 worldPos, out float waterY)

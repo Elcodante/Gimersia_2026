@@ -163,6 +163,10 @@ public sealed class WorldLoadingUI : MonoBehaviour
         buttonImage.color = new Color(0.18f, 0.48f, 0.40f, 1f);
         returnToMenuButton = buttonObject.AddComponent<Button>();
         returnToMenuButton.targetGraphic = buttonImage;
+        if (buttonObject.GetComponent<UIButtonJuice>() == null)
+        {
+            buttonObject.AddComponent<UIButtonJuice>();
+        }
         returnToMenuButton.onClick.AddListener(ReturnToMenuFromError);
 
         TMP_Text buttonText = CreateText("ButtonLabel", buttonObject.transform, "RETURN TO MENU", 19f, FontStyles.Bold);

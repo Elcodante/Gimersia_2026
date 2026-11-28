@@ -50,6 +50,8 @@ public class UIButtonJuice : MonoBehaviour,
 
     private bool isHovered = false;
     private bool isPressed = false;
+    private bool pressedWhileInteractable = false;
+    private int upWhileInteractableFrame = -1;
     private bool wasInteractable = true;
 
     private float currentScale = 1f;
@@ -60,7 +62,7 @@ public class UIButtonJuice : MonoBehaviour,
     private float targetSpinZ = 0f;
     private float unlockPunchTime = 0f;
 
-    private bool IsInteractable => selectable == null || selectable.interactable;
+    private bool IsInteractable => selectable == null || selectable.IsInteractable();
 
     private void Awake()
     {
@@ -102,6 +104,8 @@ public class UIButtonJuice : MonoBehaviour,
         }
 
         isPressed = false;
+        pressedWhileInteractable = false;
+        upWhileInteractableFrame = -1;
         currentScale = 1f;
         currentTiltZ = 0f;
         currentOffsetX = 0f;
@@ -142,19 +146,29 @@ public class UIButtonJuice : MonoBehaviour,
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (!IsInteractable) return;
+        if (!IsInteractable)
+        {
+            pressedWhileInteractable = false;
+            upWhileInteractableFrame = -1;
+            return;
+        }
         CaptureBaseIfNeeded();
         isPressed = true;
+        pressedWhileInteractable = true;
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
         isPressed = false;
+        upWhileInteractableFrame = pressedWhileInteractable ? Time.frameCount : -1;
+        pressedWhileInteractable = false;
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (!IsInteractable) return;
+        bool canTrigger = IsInteractable || upWhileInteractableFrame == Time.frameCount;
+        upWhileInteractableFrame = -1;
+        if (!canTrigger) return;
 
         if (!string.IsNullOrEmpty(clickSfxId) && AudioManager.Instance != null)
         {
