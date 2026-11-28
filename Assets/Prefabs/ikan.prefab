@@ -50,7 +50,7 @@ MonoBehaviour:
   deflectSpinSpeed: 720
   wiggleFrequency: 14
   wiggleAngle: 9
-  splashSfxId: player_splash
+  splashSfxId: fish_splash
 --- !u!1 &5510000000000000011
 GameObject:
   m_ObjectHideFlags: 0

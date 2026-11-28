@@ -1,4 +1,4 @@
-﻿%YAML 1.1
+%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1 &6158543192696581449
 GameObject:
@@ -48,60 +48,80 @@ MonoBehaviour:
   sfxSource: {fileID: 0}
   bgmList:
   - id: bgm_main_menu
-    clip: {fileID: 8300000, guid: a100000147696d657273696132303236, type: 3}
-    baseVolume: 0.55
+    clip: {fileID: 8300000, guid: 3fe0bffed8637164087640d8fd2c781c, type: 3}
+    baseVolume: 0.38
     pitch: 1
   - id: bgm_gameplay
-    clip: {fileID: 8300000, guid: a100000247696d657273696132303236, type: 3}
-    baseVolume: 0.45
+    clip: {fileID: 8300000, guid: 85715a7bd4b98434c82e2125f8edb844, type: 3}
+    baseVolume: 0.34
     pitch: 1
   sfxList:
   - id: ui_hover
-    clip: {fileID: 8300000, guid: b200000147696d657273696132303236, type: 3}
-    baseVolume: 0.35
-    pitch: 1
+    clip: {fileID: 8300000, guid: a672a162ae0366b4985976e267aadcb6, type: 3}
+    baseVolume: 0.42
+    pitch: 1.05
   - id: ui_click
-    clip: {fileID: 8300000, guid: b200000247696d657273696132303236, type: 3}
-    baseVolume: 0.65
+    clip: {fileID: 8300000, guid: d44be965287625b43a7c395acff616f6, type: 3}
+    baseVolume: 0.72
     pitch: 1
   - id: ui_journal_open
-    clip: {fileID: 8300000, guid: b200000347696d657273696132303236, type: 3}
-    baseVolume: 0.6
+    clip: {fileID: 8300000, guid: 1f51d5e41e8317f4d8b5ba7b7769e30a, type: 3}
+    baseVolume: 0.75
     pitch: 1
   - id: lasso_throw
-    clip: {fileID: 8300000, guid: b200000447696d657273696132303236, type: 3}
-    baseVolume: 0.65
-    pitch: 1
-  - id: lasso_latch_rock
-    clip: {fileID: 8300000, guid: b200000547696d657273696132303236, type: 3}
+    clip: {fileID: 8300000, guid: af7ff664e7e2b144e8400695afde1016, type: 3}
     baseVolume: 0.78
     pitch: 1
+  - id: lasso_aim
+    clip: {fileID: 8300000, guid: dbd70a7229e7a834cb63083f38861407, type: 3}
+    baseVolume: 0.45
+    pitch: 1.1
+  - id: lasso_latch_rock
+    clip: {fileID: 8300000, guid: 91d71ae64144b50499a0616f4c9d0ad7, type: 3}
+    baseVolume: 0.82
+    pitch: 1
   - id: lasso_latch_trash
-    clip: {fileID: 8300000, guid: b200000647696d657273696132303236, type: 3}
+    clip: {fileID: 8300000, guid: 4b198994d68a43146b50ad5bdeeb6f7d, type: 3}
     baseVolume: 0.75
     pitch: 1
   - id: lasso_release
-    clip: {fileID: 8300000, guid: b200000747696d657273696132303236, type: 3}
-    baseVolume: 0.5
+    clip: {fileID: 8300000, guid: 6bc1ca13c69dae24e8f30f133c1b5334, type: 3}
+    baseVolume: 0.65
     pitch: 1
   - id: trash_tug
-    clip: {fileID: 8300000, guid: b200000847696d657273696132303236, type: 3}
-    baseVolume: 0.72
-    pitch: 1
+    clip: {fileID: 8300000, guid: 47dae13b6e88ac74fbbad1afdac02474, type: 3}
+    baseVolume: 0.68
+    pitch: 0.98
   - id: trash_clear
-    clip: {fileID: 8300000, guid: b200000947696d657273696132303236, type: 3}
+    clip: {fileID: 8300000, guid: 47dae13b6e88ac74fbbad1afdac02474, type: 3}
     baseVolume: 0.85
-    pitch: 1
+    pitch: 1.18
   - id: boat_impact
-    clip: {fileID: 8300000, guid: b200000a47696d657273696132303236, type: 3}
-    baseVolume: 0.85
+    clip: {fileID: 8300000, guid: cfea2f50ae8bacb49834ac08523efbfe, type: 3}
+    baseVolume: 0.82
+    pitch: 0.96
+  - id: boat_bump_light
+    clip: {fileID: 8300000, guid: 91d71ae64144b50499a0616f4c9d0ad7, type: 3}
+    baseVolume: 0.48
+    pitch: 1.15
+  - id: fish_hit
+    clip: {fileID: 8300000, guid: 230434bc5ebb77449bf54daf381d1d4a, type: 3}
+    baseVolume: 0.88
     pitch: 1
+  - id: fish_splash
+    clip: {fileID: 8300000, guid: 80d8a219d1f90374283221b29e4d9c3c, type: 3}
+    baseVolume: 0.72
+    pitch: 1.08
   - id: player_splash
-    clip: {fileID: 8300000, guid: b200000b47696d657273696132303236, type: 3}
-    baseVolume: 0.85
+    clip: {fileID: 8300000, guid: eddbda06c1c29d14586fb0b9d9b5cad3, type: 3}
+    baseVolume: 0.82
     pitch: 1
   - id: player_respawn
-    clip: {fileID: 8300000, guid: b200000c47696d657273696132303236, type: 3}
-    baseVolume: 0.7
-    pitch: 1
+    clip: {fileID: 8300000, guid: 0b3abef01c219d6468c6e1340a13db24, type: 3}
+    baseVolume: 0.82
+    pitch: 1.05
+  - id: victory_goal
+    clip: {fileID: 8300000, guid: 0b3abef01c219d6468c6e1340a13db24, type: 3}
+    baseVolume: 0.92
+    pitch: 1.18
   defaultBgmId: bgm_main_menu

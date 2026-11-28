@@ -71,7 +71,7 @@ public sealed class FishEventController : NetworkBehaviour
     [Tooltip("Kecepatan pantulan balik ikan (terpental) setelah mengenai pemain.")]
     [SerializeField, Range(3f, 14f)] private float fishBounceBackSpeed = 6.5f;
     [SerializeField, Range(2f, 12f)] private float fishBounceUpSpeed = 6.2f;
-    [SerializeField] private string hitImpactSfxId = "boat_impact";
+    [SerializeField] private string hitImpactSfxId = "fish_hit";
 
     private FishObjectPool pool;
     private FishAttackScheduler scheduler;

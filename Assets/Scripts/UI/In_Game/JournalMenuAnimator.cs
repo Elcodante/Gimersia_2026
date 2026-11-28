@@ -31,6 +31,9 @@ public class JournalMenuAnimator : MonoBehaviour
     [Tooltip("Centang jika panel ini dipakai di Main Menu agar otomatis tertutup saat scene mulai.")]
     [SerializeField] private bool startClosed = false;
 
+    [Header("Audio")]
+    [SerializeField] private string toggleSfxId = "ui_journal_open";
+
     private bool isOpenState = false;
 
     private bool isInitialized = false;
@@ -104,6 +107,7 @@ public class JournalMenuAnimator : MonoBehaviour
     {
         EnsureInitialized();
 
+        bool wasOpen = isOpenState;
         if (menuRoot != null && !menuRoot.activeSelf)
         {
             menuRoot.SetActive(true);
@@ -112,6 +116,11 @@ public class JournalMenuAnimator : MonoBehaviour
         if (animCoroutine != null) StopCoroutine(animCoroutine);
         animCoroutine = StartCoroutine(AnimateRoutine(true));
         isOpenState = true;
+
+        if (!wasOpen && !string.IsNullOrEmpty(toggleSfxId) && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySFX(toggleSfxId, 0.05f);
+        }
     }
 
     public void PlayClose()
@@ -120,9 +129,15 @@ public class JournalMenuAnimator : MonoBehaviour
 
         if (menuRoot == null || !menuRoot.activeSelf) return;
 
+        bool wasOpen = isOpenState;
         if (animCoroutine != null) StopCoroutine(animCoroutine);
         animCoroutine = StartCoroutine(AnimateRoutine(false));
         isOpenState = false;
+
+        if (wasOpen && !string.IsNullOrEmpty(toggleSfxId) && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySFX(toggleSfxId, 0.05f);
+        }
     }
 
     private IEnumerator AnimateRoutine(bool opening)

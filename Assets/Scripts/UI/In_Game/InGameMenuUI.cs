@@ -62,7 +62,7 @@ public class InGameMenuUI : MonoBehaviour
         IsMenuOpen = open;
         ShouldLockMovement = open && lockMovementWhenOpen;
 
-        if (AudioManager.Instance != null)
+        if (journalAnimator == null && AudioManager.Instance != null)
         {
             AudioManager.Instance.PlaySFX("ui_journal_open", 0.05f);
         }
