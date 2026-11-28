@@ -80,7 +80,8 @@ public class PlayerMovement : NetworkBehaviour, IKnockbackable
     public bool IsRespawning => respawnLocked || netHidden.Value;
 
     /// <summary>True jika pemain sedang jatuh ke air atau sedang proses respawn (disinkronkan ke semua client untuk CameraTracker).</summary>
-    public bool IsOffBoatOrRespawning => isFallingOff || remoteFallingOff || respawnLocked || netOffBoat.Value || netHidden.Value;
+    public bool IsOffBoatOrRespawning =>
+        isFallingOff || remoteFallingOff || respawnLocked || netOffBoat.Value || netHidden.Value || transform.parent == null;
 
     /// <summary>True jika pemain berada di atas kapal dan dapat dihempaskan oleh serangan ikan.</summary>
     public bool CanBeKnockedBack => IsSpawned && !serverRespawning && !netHidden.Value && !netOffBoat.Value && transform.parent != null;
