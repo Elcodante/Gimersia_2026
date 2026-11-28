@@ -6611,6 +6611,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: AudioManager
       objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: bgmList.Array.data[0].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 3fe0bffed8637164087640d8fd2c781c, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: bgmList.Array.data[1].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 85715a7bd4b98434c82e2125f8edb844, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
