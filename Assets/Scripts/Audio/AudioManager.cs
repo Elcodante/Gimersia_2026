@@ -4,6 +4,14 @@ using UnityEngine;
 
 public class AudioManager : MonoBehaviour
 {
+    private enum BgmDuckPhase
+    {
+        None,
+        FadingDown,
+        Holding,
+        FadingUp
+    }
+
     [Serializable]
     public class SoundEntry
     {
@@ -43,6 +51,14 @@ public class AudioManager : MonoBehaviour
     private float sustainedFadeOutRemaining = 0f;
     private float sustainedFadeOutDuration = 0f;
     private float sustainedFadeStartVolume = 0f;
+
+    // BGM Ducking (mengecil sementara saat event penting, lalu kembali normal)
+    private BgmDuckPhase bgmDuckPhase = BgmDuckPhase.None;
+    private float bgmDuckMultiplier = 1f;
+    private float bgmDuckTargetScale = 0.2f;
+    private float bgmDuckFadeOutDuration = 0.2f;
+    private float bgmDuckHoldRemaining = 0f;
+    private float bgmDuckFadeInDuration = 0.9f;
 
     public float MasterVolume { get; private set; } = 1f;
     public float BgmVolume { get; private set; } = 0.8f;
@@ -167,7 +183,7 @@ public class AudioManager : MonoBehaviour
     {
         if (bgmSource != null)
         {
-            bgmSource.volume = currentBgmBaseVolume * BgmVolume * MasterVolume;
+            bgmSource.volume = currentBgmBaseVolume * BgmVolume * MasterVolume * bgmDuckMultiplier;
         }
     }
 
@@ -198,6 +214,7 @@ public class AudioManager : MonoBehaviour
             return;
         }
 
+        ResetBgmDuck();
         currentBgmId = key;
         currentBgmBaseVolume = entry.baseVolume;
 
@@ -209,11 +226,75 @@ public class AudioManager : MonoBehaviour
 
     public void StopBGM()
     {
+        ResetBgmDuck();
         if (bgmSource != null)
         {
             bgmSource.Stop();
         }
         currentBgmId = string.Empty;
+    }
+
+    /// <summary>
+    /// Mengecilkan volume BGM sementara lalu mengembalikannya ke normal secara halus.
+    /// </summary>
+    public void DuckBGM(float targetScale = 0.2f, float holdDuration = 2.5f, float fadeOutDuration = 0.2f, float fadeInDuration = 0.9f)
+    {
+        if (bgmSource == null || !bgmSource.isPlaying) return;
+
+        bgmDuckTargetScale = Mathf.Clamp01(targetScale);
+        bgmDuckHoldRemaining = Mathf.Max(0f, holdDuration);
+        bgmDuckFadeOutDuration = Mathf.Max(0f, fadeOutDuration);
+        bgmDuckFadeInDuration = Mathf.Max(0f, fadeInDuration);
+
+        if (bgmDuckFadeOutDuration <= 0.001f)
+        {
+            bgmDuckMultiplier = bgmDuckTargetScale;
+            bgmDuckPhase = BgmDuckPhase.Holding;
+            ApplyBgmVolume();
+        }
+        else
+        {
+            bgmDuckPhase = BgmDuckPhase.FadingDown;
+        }
+    }
+
+    /// <summary>
+    /// Mengecilkan BGM menyesuaikan panjang klip SFX tertentu, lalu mengembalikannya ke normal.
+    /// </summary>
+    public void DuckBGMForSFX(
+        string sfxId,
+        float targetScale = 0.2f,
+        float fadeOutDuration = 0.2f,
+        float fadeInDuration = 0.9f,
+        float extraHoldSeconds = 0.2f,
+        float fallbackHoldSeconds = 2.5f)
+    {
+        float clipDuration = GetSFXDuration(sfxId);
+        float hold = clipDuration > 0f
+            ? Mathf.Max(0.4f, clipDuration - fadeOutDuration + extraHoldSeconds)
+            : fallbackHoldSeconds;
+
+        DuckBGM(targetScale, hold, fadeOutDuration, fadeInDuration);
+    }
+
+    public float GetSFXDuration(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || sfxLookup == null) return 0f;
+
+        if (sfxLookup.TryGetValue(id.Trim(), out SoundEntry entry) && entry.clip != null)
+        {
+            return entry.clip.length / Mathf.Max(0.1f, Mathf.Abs(entry.pitch));
+        }
+
+        return 0f;
+    }
+
+    public void ResetBgmDuck()
+    {
+        bgmDuckPhase = BgmDuckPhase.None;
+        bgmDuckMultiplier = 1f;
+        bgmDuckHoldRemaining = 0f;
+        ApplyBgmVolume();
     }
 
     public void PlaySFX(string id, float randomPitchRange = 0f)
@@ -298,6 +379,12 @@ public class AudioManager : MonoBehaviour
 
     private void Update()
     {
+        UpdateSustainedSfxFade();
+        UpdateBgmDuck();
+    }
+
+    private void UpdateSustainedSfxFade()
+    {
         if (sustainedFadeOutRemaining <= 0f || sustainedSfxSource == null) return;
 
         sustainedFadeOutRemaining -= Time.unscaledDeltaTime;
@@ -311,6 +398,62 @@ public class AudioManager : MonoBehaviour
         }
 
         sustainedSfxSource.volume = sustainedFadeStartVolume * Mathf.Clamp01(sustainedFadeOutRemaining / sustainedFadeOutDuration);
+    }
+
+    private void UpdateBgmDuck()
+    {
+        if (bgmDuckPhase == BgmDuckPhase.None) return;
+
+        float dt = Time.unscaledDeltaTime;
+        if (dt <= 0f) return;
+
+        switch (bgmDuckPhase)
+        {
+            case BgmDuckPhase.FadingDown:
+            {
+                float speed = Mathf.Max(0.1f, (1f - bgmDuckTargetScale) / Mathf.Max(0.01f, bgmDuckFadeOutDuration));
+                bgmDuckMultiplier = Mathf.MoveTowards(bgmDuckMultiplier, bgmDuckTargetScale, speed * dt);
+                ApplyBgmVolume();
+
+                if (bgmDuckMultiplier <= bgmDuckTargetScale + 0.001f)
+                {
+                    bgmDuckMultiplier = bgmDuckTargetScale;
+                    ApplyBgmVolume();
+                    bgmDuckPhase = BgmDuckPhase.Holding;
+                }
+                break;
+            }
+
+            case BgmDuckPhase.Holding:
+            {
+                bgmDuckHoldRemaining -= dt;
+                if (bgmDuckHoldRemaining <= 0f)
+                {
+                    if (bgmDuckFadeInDuration <= 0.001f)
+                    {
+                        ResetBgmDuck();
+                    }
+                    else
+                    {
+                        bgmDuckPhase = BgmDuckPhase.FadingUp;
+                    }
+                }
+                break;
+            }
+
+            case BgmDuckPhase.FadingUp:
+            {
+                float speed = Mathf.Max(0.1f, (1f - bgmDuckTargetScale) / Mathf.Max(0.01f, bgmDuckFadeInDuration));
+                bgmDuckMultiplier = Mathf.MoveTowards(bgmDuckMultiplier, 1f, speed * dt);
+                ApplyBgmVolume();
+
+                if (bgmDuckMultiplier >= 0.999f)
+                {
+                    ResetBgmDuck();
+                }
+                break;
+            }
+        }
     }
 
     private void OnApplicationQuit()

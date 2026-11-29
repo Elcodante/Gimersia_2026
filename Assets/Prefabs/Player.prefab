@@ -529,6 +529,13 @@ MonoBehaviour:
   maxArcHeight: 3.5
   throwDuration: 0.2
   retractDuration: 0.45
+  aimSfxId: lasso_aim
+  aimSfxCooldown: 0.25
+  aimSfxFadeOutDuration: 0.06
+  loopAimSfx: 0
+  pullSfxId: lasso_pull
+  pullSfxFadeOutDuration: 0.06
+  loopPullSfx: 1
 --- !u!114 &7635820519271223927
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -556,6 +563,15 @@ MonoBehaviour:
   pullSideLeanAngle: 9
   pullTwistAngle: 14
   pullTiltSmoothTime: 0.055
+  pullSfxIds:
+  - Lasso Pull 1
+  - Lasso Pull 2
+  - Lasso Pull 3
+  - Lasso Pull 4
+  pullSfxTriggerThreshold: 0.2
+  pullSfxPitchRange: 0.07
+  avoidRepeatingSameSfx: 1
+  onlyPlayForLocalPlayer: 1
   idleSwayAngle: 0
   idleSwaySpeed: 1.2
 --- !u!114 &9123456789012345671

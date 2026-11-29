@@ -7123,11 +7123,27 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: sfxList.Array.size
-      value: 18
+      value: 22
       objectReference: {fileID: 0}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: sfxList.Array.data[17].id
-      value: lasso_pull
+      value: Lasso Pull 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[18].id
+      value: Lasso Pull 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[19].id
+      value: Lasso Pull 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[20].id
+      value: Lasso Pull 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[21].id
+      value: Finish
       objectReference: {fileID: 0}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: bgmList.Array.data[0].clip
@@ -7144,14 +7160,62 @@ PrefabInstance:
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: sfxList.Array.data[17].clip
       value: 
-      objectReference: {fileID: 8300000, guid: 5aef793748ec3d64d8a4e5e77206c552, type: 3}
+      objectReference: {fileID: 8300000, guid: 2db42ee334ef47f46a7c9bc73a1fa8a9, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[18].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: d60bb7de204ad614b82bb8dd8618760a, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[19].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 36375c3ca6804ea478e90285bc21d63a, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[20].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: c21a9e7564ff3fe45843e6b4cd3c36d8, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[21].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 2c05c2718e8093946a7c45e7f9a71c01, type: 3}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: sfxList.Array.data[17].pitch
       value: 1.18
       objectReference: {fileID: 0}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[18].pitch
+      value: 1.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[19].pitch
+      value: 1.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[20].pitch
+      value: 1.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[21].pitch
+      value: 1.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: sfxList.Array.data[17].baseVolume
-      value: 0.92
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[18].baseVolume
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[19].baseVolume
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[20].baseVolume
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[21].baseVolume
+      value: 0.82
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

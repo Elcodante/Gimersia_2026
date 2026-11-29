@@ -1,9 +1,12 @@
+using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
 /// Animasi sederhana lewat kode: badan miring beberapa derajat seperti benda tegak ditiup angin
 /// (bertumpu di kaki), kepala menyusul dengan delay beberapa milidetik.
-/// Saat menarik tali laso, badan juga meniru gerakan tangan manusia yang menarik bergantian (1___1___1).
+/// Saat menarik tali laso, badan juga meniru gerakan tangan manusia yang menarik bergantian (1___1___1)
+/// dan memutar SFX acak (1-4) tepat saat badan mulai miring ke belakang.
 /// Aman untuk multiplayer: dijalankan secara lokal di semua client.
 /// </summary>
 [DisallowMultipleComponent]
@@ -46,6 +49,24 @@ public class PlayerSwayAnimator : MonoBehaviour
     [Tooltip("Kehalusan respons gerakan tarik tangan (lebih kecil = lebih sigap/bertenaga).")]
     [SerializeField, Range(0.02f, 0.25f)] private float pullTiltSmoothTime = 0.055f;
 
+    [Header("SFX Tarikan Tali (Acak 1-4)")]
+    [Tooltip("Masukkan 4 ID SFX dari AudioManager yang akan dipilih acak saat badan mulai menarik ke belakang.")]
+    [SerializeField] private string[] pullSfxIds = new string[]
+    {
+        "pull_1",
+        "pull_2",
+        "pull_3",
+        "pull_4"
+    };
+    [Tooltip("Ambang kemiringan (0..1) saat SFX mulai diputar. 0.20 = berbunyi saat badan baru mulai miring ke belakang (sebelum mentok).")]
+    [SerializeField, Range(0.05f, 0.75f)] private float pullSfxTriggerThreshold = 0.20f;
+    [Tooltip("Variasi pitch acak tiap tarikan agar terdengar lebih natural.")]
+    [SerializeField, Range(0f, 0.25f)] private float pullSfxPitchRange = 0.07f;
+    [Tooltip("Cegah memutar ID SFX yang sama dua kali berturut-turut.")]
+    [SerializeField] private bool avoidRepeatingSameSfx = true;
+    [Tooltip("Putar SFX hanya untuk pemain lokal (disarankan aktif di multiplayer karena AudioManager memakai 2D Audio).")]
+    [SerializeField] private bool onlyPlayForLocalPlayer = true;
+
     [Header("Goyang Angin Saat Diam (opsional)")]
     [SerializeField] private float idleSwayAngle = 0f;
     [SerializeField] private float idleSwaySpeed = 1.2f;
@@ -78,14 +99,22 @@ public class PlayerSwayAnimator : MonoBehaviour
     private float pullTugPulse;
     private float pullReachPulse;
 
+    // State pemicu SFX tarikan
+    private NetworkObject networkObject;
+    private float prevPullTugPulse;
+    private bool hasPlayedCurrentStrokeSfx;
+    private int lastPlayedSfxIndex = -1;
+    private readonly List<string> validPullSfxBuffer = new List<string>(4);
+
     private void Awake()
     {
+        networkObject = GetComponent<NetworkObject>();
         if (body != null) bodyPose = Capture(body);
         if (head != null) headPose = Capture(head);
     }
 
     /// <summary>
-    /// Memperbarui referensi visual badan & kepala saat model karakter diganti secara dinamis
+    /// Memperbarui referensi visual badan &amp; kepala saat model karakter diganti secara dinamis
     /// (mis. oleh PlayerCharacterAppearance).
     /// </summary>
     public void RebindVisuals(Transform newBody, Transform newHead)
@@ -101,18 +130,28 @@ public class PlayerSwayAnimator : MonoBehaviour
         headTwist = 0f;
         headTwistVel = 0f;
         pullRhythmActive = false;
+        prevPullTugPulse = 0f;
+        hasPlayedCurrentStrokeSfx = false;
 
         if (body != null) bodyPose = Capture(body);
         if (head != null) headPose = Capture(head);
     }
 
     /// <summary>
-    /// Menggerakkan badan seolah sedang menarik tali bergantian kanan-kiri (1___1___1).
+    /// Menggerakkan badan seolah sedang menarik tali bergantian kanan-kiri (1___1___1)
+    /// dan memicu SFX acak saat badan baru mulai miring ke belakang.
     /// </summary>
     public void SetPullRhythm(bool active, Vector3 pullDirectionWorld, float handSide, float tugPulse, float reachPulse)
     {
         pullRhythmActive = active;
-        if (!active) return;
+        if (!active)
+        {
+            pullTugPulse = 0f;
+            pullReachPulse = 0f;
+            prevPullTugPulse = 0f;
+            hasPlayedCurrentStrokeSfx = false;
+            return;
+        }
 
         pullDirectionWorld.y = 0f;
         pullDirWorld = pullDirectionWorld.sqrMagnitude > 0.0001f
@@ -121,6 +160,60 @@ public class PlayerSwayAnimator : MonoBehaviour
         pullHandSide = handSide;
         pullTugPulse = Mathf.Clamp01(tugPulse);
         pullReachPulse = Mathf.Clamp01(reachPulse);
+
+        if (pullTugPulse < 0.05f)
+        {
+            hasPlayedCurrentStrokeSfx = false;
+        }
+        else if (!hasPlayedCurrentStrokeSfx &&
+                 pullTugPulse >= pullSfxTriggerThreshold &&
+                 prevPullTugPulse < pullSfxTriggerThreshold)
+        {
+            hasPlayedCurrentStrokeSfx = true;
+            PlayRandomPullSfx();
+        }
+
+        prevPullTugPulse = pullTugPulse;
+    }
+
+    private void PlayRandomPullSfx()
+    {
+        if (AudioManager.Instance == null || pullSfxIds == null || pullSfxIds.Length == 0) return;
+
+        if (onlyPlayForLocalPlayer && networkObject != null && networkObject.IsSpawned && !networkObject.IsOwner)
+        {
+            return;
+        }
+
+        validPullSfxBuffer.Clear();
+        for (int i = 0; i < pullSfxIds.Length; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(pullSfxIds[i]))
+            {
+                validPullSfxBuffer.Add(pullSfxIds[i]);
+            }
+        }
+
+        int count = validPullSfxBuffer.Count;
+        if (count == 0) return;
+
+        int chosenIndex;
+        if (count == 1)
+        {
+            chosenIndex = 0;
+        }
+        else if (avoidRepeatingSameSfx && lastPlayedSfxIndex >= 0 && lastPlayedSfxIndex < count)
+        {
+            chosenIndex = Random.Range(0, count - 1);
+            if (chosenIndex >= lastPlayedSfxIndex) chosenIndex++;
+        }
+        else
+        {
+            chosenIndex = Random.Range(0, count);
+        }
+
+        lastPlayedSfxIndex = chosenIndex;
+        AudioManager.Instance.PlaySFX(validPullSfxBuffer[chosenIndex], pullSfxPitchRange);
     }
 
     private LocalPose Capture(Transform t)
@@ -150,8 +243,6 @@ public class PlayerSwayAnimator : MonoBehaviour
         {
             Vector3 rightWorld = Vector3.Cross(Vector3.up, pullDirWorld).normalized;
 
-            // Saat fase '1' (tugPulse): condong ke belakang + miring ke sisi tangan yang menarik
-            // Saat fase '___' (reachPulse): condong sedikit ke depan untuk ganti tangan
             Vector3 leanVec =
                 (-pullDirWorld * (pullLeanBackAngle * pullTugPulse)) +
                 (pullDirWorld * (pullReachForwardAngle * pullReachPulse)) +

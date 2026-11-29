@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// Titik tujuan akhir (Finish Goal) di ujung hulu sungai.
-/// Diletakkan di Scene Root (/) agar NetworkObject aman di multiplayer Netcode & WebGL.
+/// Diletakkan di Scene Root (/) agar NetworkObject aman di multiplayer Netcode &amp; WebGL.
 /// Server memverifikasi kedatangan kapal lalu menyinkronkan status selesai ke seluruh pemain.
 /// </summary>
 [DisallowMultipleComponent]
@@ -30,8 +30,20 @@ public class RiverFinishGoal : NetworkBehaviour
     [SerializeField] private float goalRadius = 14f;
     [Tooltip("Interval pengecekan jarak cadangan di server (detik) agar deteksi tetap andal di WebGL.")]
     [SerializeField] private float fallbackCheckInterval = 0.25f;
-    [Tooltip("ID SFX kemenangan di AudioManager.")]
-    [SerializeField] private string victorySfxId = "trash_clear";
+
+    [Header("Audio Kemenangan")]
+    [Tooltip("ID SFX kemenangan di AudioManager (pastikan ID ini terdaftar di AudioManager -> Sfx List).")]
+    [SerializeField] private string victorySfxId = "victory";
+    [Tooltip("Kecilkan BGM sementara saat SFX kemenangan berbunyi, lalu kembalikan ke volume normal.")]
+    [SerializeField] private bool duckBgmOnVictory = true;
+    [Tooltip("Skala volume BGM saat dikecilkan (0.2 = 20% dari volume normal).")]
+    [SerializeField, Range(0f, 1f)] private float bgmDuckScale = 0.2f;
+    [Tooltip("Lama BGM ditahan kecil (detik). Isi 0 agar otomatis mengikuti durasi klip SFX kemenangan.")]
+    [SerializeField, Min(0f)] private float bgmDuckHoldSeconds = 0f;
+    [SerializeField, Min(0.05f)] private float bgmFadeOutSeconds = 0.2f;
+    [SerializeField, Min(0.1f)] private float bgmFadeInSeconds = 0.9f;
+    [Tooltip("Centang jika ingin menghentikan BGM sepenuhnya saat menang.")]
+    [SerializeField] private bool stopBgmOnVictory = false;
 
     public NetworkVariable<bool> IsGoalReached = new NetworkVariable<bool>(
         false,
@@ -54,6 +66,7 @@ public class RiverFinishGoal : NetworkBehaviour
     private float syncedCompletionSeconds;
     private float fallbackCheckTimer;
     private bool notifiedLocally;
+    private bool hasPlayedVictorySfx;
 
     private float LatestCompletionSeconds =>
         syncedCompletionSeconds > 0f ? syncedCompletionSeconds : CompletionTimeSeconds.Value;
@@ -89,6 +102,7 @@ public class RiverFinishGoal : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         notifiedLocally = false;
+        hasPlayedVictorySfx = false;
         syncedCompletionSeconds = 0f;
         IsGoalReached.OnValueChanged += HandleGoalReachedChanged;
         CompletionTimeSeconds.OnValueChanged += HandleCompletionTimeChanged;
@@ -120,7 +134,6 @@ public class RiverFinishGoal : NetworkBehaviour
         float dt = Time.deltaTime;
         elapsedMatchSeconds += dt;
 
-        // Cek jarak cadangan yang sangat ringan (4 Hz) jika trigger collider tidak sempat terpanggil
         fallbackCheckTimer -= dt;
         if (fallbackCheckTimer <= 0f)
         {
@@ -205,12 +218,38 @@ public class RiverFinishGoal : NetworkBehaviour
         if (notifiedLocally) return;
         notifiedLocally = true;
 
-        if (!string.IsNullOrEmpty(victorySfxId) && AudioManager.Instance != null)
+        PlayVictorySfxOnce();
+
+        OnGoalReached?.Invoke(completionSeconds);
+    }
+
+    private void PlayVictorySfxOnce()
+    {
+        if (hasPlayedVictorySfx) return;
+        hasPlayedVictorySfx = true;
+
+        if (AudioManager.Instance == null) return;
+
+        if (stopBgmOnVictory)
+        {
+            AudioManager.Instance.StopBGM();
+        }
+        else if (duckBgmOnVictory)
+        {
+            if (bgmDuckHoldSeconds > 0.01f)
+            {
+                AudioManager.Instance.DuckBGM(bgmDuckScale, bgmDuckHoldSeconds, bgmFadeOutSeconds, bgmFadeInSeconds);
+            }
+            else
+            {
+                AudioManager.Instance.DuckBGMForSFX(victorySfxId, bgmDuckScale, bgmFadeOutSeconds, bgmFadeInSeconds);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(victorySfxId))
         {
             AudioManager.Instance.PlaySFX(victorySfxId, 0f);
         }
-
-        OnGoalReached?.Invoke(completionSeconds);
     }
 
     private void OnDrawGizmosSelected()
@@ -219,4 +258,3 @@ public class RiverFinishGoal : NetworkBehaviour
         Gizmos.DrawWireSphere(transform.position, goalRadius);
     }
 }
-

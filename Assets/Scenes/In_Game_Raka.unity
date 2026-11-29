@@ -20874,7 +20874,8 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   goalRadius: 17.7
   fallbackCheckInterval: 0.25
-  victorySfxId: victory_goal
+  victorySfxId: Finish
+  stopBgmOnVictory: 0
   IsGoalReached:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
