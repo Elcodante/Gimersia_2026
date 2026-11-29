@@ -59,6 +59,7 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private Button buttonExitJoin;
 
     private bool isServicesInitialized = false;
+    private Task initServicesTask;
     private Coroutine loadingDotsCoroutine;
     private Coroutine clientConnectTimeoutCoroutine;
     private bool isWaitingForClientConnect = false;
@@ -134,7 +135,16 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    private async Task InitializeUnityServicesAsync()
+    private Task InitializeUnityServicesAsync()
+    {
+        if (isServicesInitialized) return Task.CompletedTask;
+        if (initServicesTask != null && !initServicesTask.IsCompleted) return initServicesTask;
+
+        initServicesTask = InitializeUnityServicesInternalAsync();
+        return initServicesTask;
+    }
+
+    private async Task InitializeUnityServicesInternalAsync()
     {
         try
         {
@@ -147,6 +157,13 @@ public class MainMenuController : MonoBehaviour
                 options.SetProfile(editorProfile);
 #endif
                 await UnityServices.InitializeAsync(options);
+            }
+            else
+            {
+                while (UnityServices.State == ServicesInitializationState.Initializing)
+                {
+                    await Task.Yield();
+                }
             }
 
             if (!AuthenticationService.Instance.IsSignedIn)
@@ -222,8 +239,8 @@ public class MainMenuController : MonoBehaviour
 
     private static string GetRelayConnectionType(out bool useWebSockets)
     {
-        // Target platform adalah WebGL (Web), sehingga Unity Relay memakai WebSocket Secure ("wss")
-        // baik saat dijalankan di Build WebGL maupun di Unity Editor.
+        // Gunakan WebSocket Secure ("wss") secara seragam di WebGL, Windows Standalone (.exe),
+        // dan Editor agar build WebGL dan .exe dapat saling terhubung ke room Relay yang sama.
         useWebSockets = true;
         return "wss";
     }
