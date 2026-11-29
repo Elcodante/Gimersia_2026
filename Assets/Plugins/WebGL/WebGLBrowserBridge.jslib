@@ -72,8 +72,8 @@ mergeInto(LibraryManager.library, {
     }
 
     setTimeout(function () {
-      if (typeof window.unityEnterWebStopState === "function") {
-        window.unityEnterWebStopState();
+      if (typeof window.unityStopWebGame === "function") {
+        window.unityStopWebGame();
       }
     }, 20);
   }
