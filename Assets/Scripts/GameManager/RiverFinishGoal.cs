@@ -19,6 +19,12 @@ public class RiverFinishGoal : NetworkBehaviour
     /// <summary>Dipicu di semua client (termasuk Host) saat garis akhir tercapai. Parameter = total waktu tempuh (detik).</summary>
     public static event Action<float> OnGoalReached;
 
+    /// <summary>Dipicu jika waktu penyelesaian baru tiba/diperbarui setelah event finis terpicu di client.</summary>
+    public static event Action<float> OnCompletionTimeUpdated;
+
+    /// <summary>Waktu penyelesaian terbaru yang sudah tersinkronisasi dari server (detik).</summary>
+    public static float CurrentCompletionSeconds => Instance != null ? Instance.LatestCompletionSeconds : 0f;
+
     [Header("Pengaturan Deteksi Finis")]
     [Tooltip("Radius area finis di sekitar titik tujuan (meter).")]
     [SerializeField] private float goalRadius = 14f;
@@ -45,14 +51,19 @@ public class RiverFinishGoal : NetworkBehaviour
     private SphereCollider triggerCollider;
     private BoatController cachedBoat;
     private float elapsedMatchSeconds;
+    private float syncedCompletionSeconds;
     private float fallbackCheckTimer;
     private bool notifiedLocally;
+
+    private float LatestCompletionSeconds =>
+        syncedCompletionSeconds > 0f ? syncedCompletionSeconds : CompletionTimeSeconds.Value;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         Instance = null;
         OnGoalReached = null;
+        OnCompletionTimeUpdated = null;
     }
 
     private void Awake()
@@ -78,7 +89,9 @@ public class RiverFinishGoal : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         notifiedLocally = false;
+        syncedCompletionSeconds = 0f;
         IsGoalReached.OnValueChanged += HandleGoalReachedChanged;
+        CompletionTimeSeconds.OnValueChanged += HandleCompletionTimeChanged;
 
         if (IsServer)
         {
@@ -89,13 +102,14 @@ public class RiverFinishGoal : NetworkBehaviour
         }
         else if (IsGoalReached.Value)
         {
-            TriggerLocalGoalCallbacks(CompletionTimeSeconds.Value);
+            TriggerLocalGoalCallbacks(LatestCompletionSeconds);
         }
     }
 
     public override void OnNetworkDespawn()
     {
         IsGoalReached.OnValueChanged -= HandleGoalReachedChanged;
+        CompletionTimeSeconds.OnValueChanged -= HandleCompletionTimeChanged;
     }
 
     private void Update()
@@ -143,16 +157,46 @@ public class RiverFinishGoal : NetworkBehaviour
     {
         if (!IsServer || IsGoalReached.Value) return;
 
+        syncedCompletionSeconds = elapsedMatchSeconds;
         CompletionTimeSeconds.Value = elapsedMatchSeconds;
         IsGoalReached.Value = true;
+        NotifyGoalReachedClientRpc(elapsedMatchSeconds);
         Debug.Log($"[RiverFinishGoal] Kapal mencapai tujuan akhir dalam {elapsedMatchSeconds:F1} detik!");
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void NotifyGoalReachedClientRpc(float completionSeconds)
+    {
+        if (completionSeconds > 0f)
+        {
+            syncedCompletionSeconds = completionSeconds;
+        }
+
+        TriggerLocalGoalCallbacks(LatestCompletionSeconds);
+        if (LatestCompletionSeconds > 0f)
+        {
+            OnCompletionTimeUpdated?.Invoke(LatestCompletionSeconds);
+        }
     }
 
     private void HandleGoalReachedChanged(bool previousValue, bool newValue)
     {
         if (newValue)
         {
-            TriggerLocalGoalCallbacks(CompletionTimeSeconds.Value);
+            TriggerLocalGoalCallbacks(LatestCompletionSeconds);
+        }
+    }
+
+    private void HandleCompletionTimeChanged(float previousValue, float newValue)
+    {
+        if (newValue > syncedCompletionSeconds)
+        {
+            syncedCompletionSeconds = newValue;
+        }
+
+        if (IsGoalReached.Value && LatestCompletionSeconds > 0f)
+        {
+            OnCompletionTimeUpdated?.Invoke(LatestCompletionSeconds);
         }
     }
 

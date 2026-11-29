@@ -124,4 +124,8 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 0b3abef01c219d6468c6e1340a13db24, type: 3}
     baseVolume: 0.92
     pitch: 1.18
+  - id: lasso_pull
+    clip: {fileID: 8300000, guid: 5aef793748ec3d64d8a4e5e77206c552, type: 3}
+    baseVolume: 0.92
+    pitch: 1.18
   defaultBgmId: bgm_main_menu
