@@ -368,6 +368,7 @@ public class MainMenuController : MonoBehaviour
         Action performQuit = () =>
         {
             PlayerPrefs.Save();
+            AudioManager.Instance?.StopBGM();
 
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             {
@@ -376,6 +377,8 @@ public class MainMenuController : MonoBehaviour
 
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
+#elif UNITY_WEBGL
+            WebGLBrowserBridge.QuitToWebPlayScreen();
 #else
             Application.Quit();
 #endif

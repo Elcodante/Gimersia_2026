@@ -1,6 +1,8 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class LobbyUIJuice : MonoBehaviour
@@ -77,6 +79,13 @@ public class LobbyUIJuice : MonoBehaviour
         }
         btn.onClick.AddListener(CopyRoomCode);
 
+        ClipboardHoverArm hoverArm = codeText.GetComponent<ClipboardHoverArm>();
+        if (hoverArm == null)
+        {
+            hoverArm = codeText.gameObject.AddComponent<ClipboardHoverArm>();
+        }
+        hoverArm.Configure(() => codeText != null ? codeText.text.Trim() : string.Empty);
+
         // Buat label COPIED! otomatis jika slot di Inspector dikosongkan
         if (copiedToastText == null)
         {
@@ -109,6 +118,11 @@ public class LobbyUIJuice : MonoBehaviour
         if (copiedToastText != null) copiedToastText.gameObject.SetActive(false);
     }
 
+    private void OnDisable()
+    {
+        WebGLBrowserBridge.SetArmedClipboardText(string.Empty);
+    }
+
     /// <summary>
     /// Menyalin kode room ke clipboard + memicu pantulan kode & teks COPIED! melayang.
     /// </summary>
@@ -116,7 +130,7 @@ public class LobbyUIJuice : MonoBehaviour
     {
         if (codeText == null || string.IsNullOrWhiteSpace(codeText.text)) return;
 
-        GUIUtility.systemCopyBuffer = codeText.text.Trim();
+        WebGLBrowserBridge.CopyText(codeText.text.Trim());
 
         if (codePunchCoroutine != null) StopCoroutine(codePunchCoroutine);
         codePunchCoroutine = StartCoroutine(PunchScaleRoutine(codeText.rectTransform, codeBaseScale, 1.14f, 0.22f));
@@ -223,5 +237,39 @@ public class LobbyUIJuice : MonoBehaviour
         copiedToastText.gameObject.SetActive(false);
         rt.anchoredPosition = toastRestPos;
         toastCoroutine = null;
+    }
+
+    /// <summary>
+    /// Membekali browser dengan kandidat teks saat pointer berada di area kode room,
+    /// sehingga DOM pointerup/touchend bisa langsung menyalin ke clipboard tanpa diblokir browser.
+    /// </summary>
+    private sealed class ClipboardHoverArm : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler
+    {
+        private Func<string> getCopyText;
+
+        public void Configure(Func<string> textProvider)
+        {
+            getCopyText = textProvider;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            WebGLBrowserBridge.SetArmedClipboardText(getCopyText?.Invoke());
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            WebGLBrowserBridge.SetArmedClipboardText(getCopyText?.Invoke());
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            WebGLBrowserBridge.SetArmedClipboardText(string.Empty);
+        }
+
+        private void OnDisable()
+        {
+            WebGLBrowserBridge.SetArmedClipboardText(string.Empty);
+        }
     }
 }
