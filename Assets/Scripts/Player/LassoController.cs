@@ -81,8 +81,14 @@ public class LassoController : NetworkBehaviour
     [SerializeField] private float aimSfxCooldown = 0.25f;
     [SerializeField] private float aimSfxFadeOutDuration = 0.06f;
     [SerializeField] private bool loopAimSfx = false;
+    [Space(4)]
+    [SerializeField] private string pullSfxId = "lasso_pull";
+    [SerializeField] private float pullSfxFadeOutDuration = 0.06f;
+    [SerializeField] private bool loopPullSfx = true;
     private float lastAimSfxTime = -10f;
+    private float lastPullSfxTime = -10f;
     private bool wasLocalAiming = false;
+    private bool wasLocalPulling = false;
 
     private LineRenderer lineRenderer;
     private BoatController boatController;
@@ -169,7 +175,7 @@ public class LassoController : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
-        StopAimAudioImmediate();
+        StopSustainedLassoAudioImmediate();
         HideAimLandingIndicator();
         if (IsServer && boatController != null)
         {
@@ -179,7 +185,7 @@ public class LassoController : NetworkBehaviour
 
     private void OnDisable()
     {
-        StopAimAudioImmediate();
+        StopSustainedLassoAudioImmediate();
     }
 
     private void OnDestroy()
@@ -216,34 +222,60 @@ public class LassoController : NetworkBehaviour
         }
 
         UpdatePullRhythmVisuals();
+        SyncPullAudioState();
     }
 
     private void SyncAimAudioState()
     {
-        if (isLocalAiming == wasLocalAiming) return;
+        UpdateSustainedAudioState(isLocalAiming, ref wasLocalAiming, aimSfxId, aimSfxFadeOutDuration, 0.06f, loopAimSfx, aimSfxCooldown, ref lastAimSfxTime);
+    }
 
-        wasLocalAiming = isLocalAiming;
-        if (isLocalAiming)
+    private void SyncPullAudioState()
+    {
+        if (!IsOwner) return;
+        UpdateSustainedAudioState(pullingVisualActive, ref wasLocalPulling, pullSfxId, pullSfxFadeOutDuration, 0.04f, loopPullSfx, 0f, ref lastPullSfxTime);
+    }
+
+    private static void UpdateSustainedAudioState(
+        bool isActive,
+        ref bool wasActive,
+        string sfxId,
+        float fadeOutDuration,
+        float pitchRange,
+        bool loop,
+        float cooldown,
+        ref float lastPlayTime)
+    {
+        if (isActive == wasActive) return;
+
+        wasActive = isActive;
+        if (isActive)
         {
-            if (!string.IsNullOrEmpty(aimSfxId) && Time.unscaledTime - lastAimSfxTime >= aimSfxCooldown)
+            if (!string.IsNullOrEmpty(sfxId) && (cooldown <= 0f || Time.unscaledTime - lastPlayTime >= cooldown))
             {
-                lastAimSfxTime = Time.unscaledTime;
-                AudioManager.Instance?.PlaySustainedSFX(aimSfxId, 0.06f, loopAimSfx);
+                lastPlayTime = Time.unscaledTime;
+                AudioManager.Instance?.PlaySustainedSFX(sfxId, pitchRange, loop);
             }
         }
         else
         {
-            AudioManager.Instance?.StopSustainedSFX(aimSfxId, aimSfxFadeOutDuration);
+            AudioManager.Instance?.StopSustainedSFX(sfxId, fadeOutDuration);
         }
     }
 
-    private void StopAimAudioImmediate()
+    private void StopSustainedLassoAudioImmediate()
     {
         isLocalAiming = false;
         if (wasLocalAiming)
         {
             wasLocalAiming = false;
             AudioManager.Instance?.StopSustainedSFX(aimSfxId, 0f);
+        }
+
+        if (wasLocalPulling)
+        {
+            wasLocalPulling = false;
+            AudioManager.Instance?.StopSustainedSFX(pullSfxId, 0f);
         }
     }
 
@@ -346,7 +378,12 @@ public class LassoController : NetworkBehaviour
         {
             if (IsOwner)
             {
-                bool localKeyF = InputFocusGuard.CanAcceptInput && !isLocalAiming && Keyboard.current != null && Keyboard.current.fKey.isPressed;
+                bool localKeyF = InputFocusGuard.CanAcceptInput &&
+                                 !isLocalAiming &&
+                                 !InGameMenuUI.IsMenuOpen &&
+                                 !RiverTutorialUI.IsSoloPauseActive &&
+                                 Keyboard.current != null &&
+                                 Keyboard.current.fKey.isPressed;
                 isPullingNow = localKeyF && (netIsPulling.Value || !lastSentPullHeld);
             }
             else

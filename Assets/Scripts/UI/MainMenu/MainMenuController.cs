@@ -40,6 +40,7 @@ public class MainMenuController : MonoBehaviour
     [Header("UI Panel Main Menu")]
     [SerializeField] private Button buttonPlaySolo;
     [SerializeField] private Button buttonPlayMultiplayer;
+    [SerializeField] private Button buttonQuitGame;
 
     [Header("UI Panel Selection")]
     [SerializeField] private TMP_InputField inputFieldNama;
@@ -89,6 +90,11 @@ public class MainMenuController : MonoBehaviour
         // Setup Listener Panel Main Menu
         buttonPlaySolo.onClick.AddListener(StartSoloGame);
         buttonPlayMultiplayer.onClick.AddListener(OpenSelectionPanel);
+        ResolveQuitButton();
+        if (buttonQuitGame != null)
+        {
+            buttonQuitGame.onClick.AddListener(QuitApplication);
+        }
 
         // Setup Listener Panel Selection
         inputFieldNama.onValueChanged.AddListener(ValidateNameInput);
@@ -127,6 +133,10 @@ public class MainMenuController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (buttonQuitGame != null)
+        {
+            buttonQuitGame.onClick.RemoveListener(QuitApplication);
+        }
         NetworkLobbyManager.OnLobbyUpdated -= UpdateLobbyPlayerListUI;
         if (NetworkManager.Singleton != null)
         {
@@ -336,6 +346,55 @@ public class MainMenuController : MonoBehaviour
         {
             launchSolo.Invoke();
         }
+    }
+
+    private void ResolveQuitButton()
+    {
+        if (buttonQuitGame != null || panelMainMenu == null) return;
+        Transform quitTransform = panelMainMenu.transform.Find("Button_Quit");
+        if (quitTransform != null)
+        {
+            buttonQuitGame = quitTransform.GetComponent<Button>();
+        }
+    }
+
+    public void QuitApplication()
+    {
+        if (buttonQuitGame != null)
+        {
+            buttonQuitGame.interactable = false;
+        }
+
+        Action performQuit = () =>
+        {
+            PlayerPrefs.Save();
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                NetworkManager.Singleton.Shutdown();
+            }
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        };
+
+        if (SceneFadeTransition.Instance != null)
+        {
+            SceneFadeTransition.Instance.FadeOutAndInvoke(performQuit);
+        }
+        else
+        {
+            StartCoroutine(QuitAfterClickFeedbackRoutine(performQuit));
+        }
+    }
+
+    private IEnumerator QuitAfterClickFeedbackRoutine(Action performQuit)
+    {
+        yield return new WaitForSecondsRealtime(0.16f);
+        performQuit?.Invoke();
     }
 
     private UnityTransport EnsureUnityTransport()

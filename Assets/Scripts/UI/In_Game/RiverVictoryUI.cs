@@ -82,11 +82,13 @@ public class RiverVictoryUI : MonoBehaviour
     private void OnEnable()
     {
         RiverFinishGoal.OnGoalReached += HandleGoalReached;
+        RiverFinishGoal.OnCompletionTimeUpdated += HandleCompletionTimeUpdated;
     }
 
     private void OnDisable()
     {
         RiverFinishGoal.OnGoalReached -= HandleGoalReached;
+        RiverFinishGoal.OnCompletionTimeUpdated -= HandleCompletionTimeUpdated;
         entranceCompleted = false;
         if (fadeRoutine != null)
         {
@@ -132,16 +134,25 @@ public class RiverVictoryUI : MonoBehaviour
             titleText.text = victoryTitle;
         }
 
-        if (timeText != null)
-        {
-            int totalSec = Mathf.Max(0, Mathf.FloorToInt(completionSeconds));
-            int minutes = totalSec / 60;
-            int seconds = totalSec % 60;
-            timeText.text = $"Squad Clear Time: {minutes:00}:{seconds:00} (no cap)";
-        }
+        UpdateTimeLabel(Mathf.Max(completionSeconds, RiverFinishGoal.CurrentCompletionSeconds));
 
         if (fadeRoutine != null) StopCoroutine(fadeRoutine);
         fadeRoutine = StartCoroutine(ShowPanelAfterDelayRoutine());
+    }
+
+    private void HandleCompletionTimeUpdated(float completionSeconds)
+    {
+        UpdateTimeLabel(completionSeconds);
+    }
+
+    private void UpdateTimeLabel(float completionSeconds)
+    {
+        if (timeText == null) return;
+
+        int totalSec = Mathf.Max(0, Mathf.FloorToInt(completionSeconds));
+        int minutes = totalSec / 60;
+        int seconds = totalSec % 60;
+        timeText.text = $"Squad Clear Time: {minutes:00}:{seconds:00} (no cap)";
     }
 
     private void HandleReturnToMenuClicked()
@@ -170,6 +181,11 @@ public class RiverVictoryUI : MonoBehaviour
         }
 
         if (victoryPanel == null) yield break;
+
+        if (RiverFinishGoal.CurrentCompletionSeconds > 0f)
+        {
+            UpdateTimeLabel(RiverFinishGoal.CurrentCompletionSeconds);
+        }
 
         victoryPanel.SetActive(true);
         victoryPanel.transform.SetAsLastSibling();

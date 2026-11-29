@@ -3762,6 +3762,7 @@ MonoBehaviour:
   lobbyUIJuice: {fileID: 155772781}
   buttonPlaySolo: {fileID: 1534215957}
   buttonPlayMultiplayer: {fileID: 407320512}
+  buttonQuitGame: {fileID: 1900000104}
   inputFieldNama: {fileID: 1444097497}
   buttonHost: {fileID: 1665284114}
   buttonJoinSelection: {fileID: 1849478601}
@@ -3833,6 +3834,7 @@ MonoBehaviour:
   - {fileID: 1534215960}
   - {fileID: 407320515}
   - {fileID: 301498935}
+  - {fileID: 1900000105}
   dimmedAlpha: 0.82
   fadeSpeed: 12
 --- !u!114 &1046609191
@@ -3875,6 +3877,13 @@ MonoBehaviour:
     startOffset: {x: 0, y: 0}
     startScale: 0
     startRotationZ: -90
+    useBounce: 1
+  - target: {fileID: 1900000101}
+    delay: 3.25
+    duration: 0
+    startOffset: {x: 0, y: -55}
+    startScale: 0.94
+    startRotationZ: 0
     useBounce: 1
 --- !u!114 &1046609192
 MonoBehaviour:
@@ -4102,6 +4111,7 @@ RectTransform:
   - {fileID: 202545797}
   - {fileID: 407320511}
   - {fileID: 1534215956}
+  - {fileID: 1900000101}
   - {fileID: 301498931}
   - {fileID: 1165973966}
   m_Father: {fileID: 1046609186}
@@ -6570,6 +6580,153 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1900000100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1900000101}
+  - component: {fileID: 1900000102}
+  - component: {fileID: 1900000103}
+  - component: {fileID: 1900000104}
+  - component: {fileID: 1900000105}
+  m_Layer: 5
+  m_Name: Button_Quit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1900000101
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000100}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 1157586150}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -652, y: -423}
+  m_SizeDelta: {x: 545, y: 125}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &1900000102
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000100}
+  m_CullTransparentMesh: 1
+--- !u!114 &1900000103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: a7f19868835263848b13ff52fcc7b0c1, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1900000104
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1900000103}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1900000105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 285bd769f8a541a4e8a4abe675801c4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIButtonJuice
+  hoverScale: 1.06
+  pressedScale: 0.97
+  hoverTiltZ: 1
+  animSpeed: 16
+  pressOffsetY: -5
+  hoverOffsetX: 0
+  clickSpinZ: 0
+  enableUnlockBounce: 0
+  disabledAlpha: 0.52
+  enableIdlePulse: 0
+  pulseAmplitude: 0.03
+  pulseFrequency: 0.55
+  hoverSfxId: ui_hover
+  clickSfxId: ui_click
 --- !u!1 &1985557395
 GameObject:
   m_ObjectHideFlags: 0
@@ -6965,6 +7122,14 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.size
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[17].id
+      value: lasso_pull
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
       propertyPath: bgmList.Array.data[0].clip
       value: 
       objectReference: {fileID: 8300000, guid: 4c7f6c1a16385cf4c8e872d891132d72, type: 3}
@@ -6972,6 +7137,22 @@ PrefabInstance:
       propertyPath: sfxList.Array.data[2].clip
       value: 
       objectReference: {fileID: 8300000, guid: 82acbc70dbfbdaa4f8a7a711bceded91, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[4].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 1e7557461206c134fb34fe3aec8a5cca, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[17].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 5aef793748ec3d64d8a4e5e77206c552, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[17].pitch
+      value: 1.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[17].baseVolume
+      value: 0.92
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
