@@ -6964,6 +6964,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: bgmList.Array.data[0].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 4c7f6c1a16385cf4c8e872d891132d72, type: 3}
+    - target: {fileID: 9148297662037701579, guid: 6a9b1564d1ddddb4da6e0e9408596f3e, type: 3}
+      propertyPath: sfxList.Array.data[2].clip
+      value: 
+      objectReference: {fileID: 8300000, guid: 82acbc70dbfbdaa4f8a7a711bceded91, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
