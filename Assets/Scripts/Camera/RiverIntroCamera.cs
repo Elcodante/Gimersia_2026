@@ -31,6 +31,11 @@ public class RiverIntroCamera : MonoBehaviour
     [Tooltip("Jeda singkat setelah kamera mendarat mulus di posisi kapal sebelum kendali dibuka.")]
     [SerializeField, Min(0f)] private float settleAtBoatDuration = 0.4f;
 
+    [Header("Transisi ke Gameplay")]
+    [Tooltip("Waktu penyesuaian (detik) kamera intro mengejar kamera gameplay saat server membuka kendali sebelum glide selesai. Makin besar makin lembut. Jika glide sudah selesai, kamera sudah menyatu dan transisi ini dilewati.")]
+    [SerializeField, Range(0.1f, 2f)] private float handoffSmoothTime = 0.55f;
+
+
     [Header("Framing & Ketinggian (Ringan & Nyaman Dilihat)")]
     [Tooltip("Jarak kamera di depan tujuan akhir saat fase pembukaan (meter).")]
     [SerializeField, Range(8f, 45f)] private float goalFramingDistance = 24f;
@@ -92,6 +97,26 @@ public class RiverIntroCamera : MonoBehaviour
 
     private const int IntroCameraPriority = 100;
     private const int InactiveCameraPriority = -10;
+
+    // Serah-terima mulus ke kamera gameplay
+    private const float MaxHandoffBlendDistance = 100f;
+    private bool isHandingOff;
+    private float handoffElapsed;
+    private Vector3 handoffVelocity;
+    private Vector3 trackedVelocity;
+    private Vector3 lastIntroPos;
+    private bool hasLastIntroPos;
+
+    // Pelepasan ke kamera gameplay lewat blend Cinemachine (bukan cut)
+    private bool isReleasing;
+    private float releaseTimer;
+    private float releaseDuration;
+    private bool loggedFallbackPose;
+
+    // Awal glide: fraksi progres glide untuk meluruhkan koreksi posisi/arah pandang dari pose akhir hold
+    private const float GlideStartBlendU = 0.30f;
+
+
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -235,19 +260,118 @@ public class RiverIntroCamera : MonoBehaviour
         ParkCameraAtGoal(0f);
     }
 
-    private void HandleIntroFinished()
+private void HandleIntroFinished()
     {
-        FinishIntroImmediately();
+        BeginHandoffOrFinish();
     }
 
-    private void LateUpdate()
+/// <summary>
+    /// Dipanggil saat server membuka kendali. Jika kamera intro sudah menyatu dengan kamera gameplay,
+    /// langsung selesai. Jika belum (mis. sinyal server datang lebih awal), kamera mengejar kamera
+    /// gameplay dengan halus alih-alih cut mendadak.
+    /// </summary>
+private void BeginHandoffOrFinish()
     {
-        if (introCompleted || introVirtualCamera == null) return;
+        if (introCompleted || isHandingOff) return;
 
-        // Jika match sudah dimulai oleh server (mis. karena selisih latensi tipis), langsung serahkan ke kamera gameplay
-        if (GameSpawner.Instance != null && GameSpawner.Instance.IsMatchStarted.Value)
+        if (!introStarted || introVirtualCamera == null)
         {
             FinishIntroImmediately();
+            return;
+        }
+
+        GetGameplayTargetPose(out Vector3 gameplayPos, out Quaternion gameplayRot);
+        Transform camT = introVirtualCamera.transform;
+        float sqrDist = (camT.position - gameplayPos).sqrMagnitude;
+        float angle = Quaternion.Angle(camT.rotation, gameplayRot);
+
+        bool aligned = sqrDist < 0.0025f && angle < 0.5f;
+        bool tooFar = sqrDist > MaxHandoffBlendDistance * MaxHandoffBlendDistance;
+
+        string mode = aligned ? "sudah menyatu" : (tooFar ? "terlalu jauh, diserahkan ke blend Cinemachine" : "SmoothDamp lalu blend Cinemachine");
+        Debug.Log("[RiverIntroCamera] Server membuka kendali: elapsed=" + introElapsed.ToString("F2") + "s dari " + TotalDuration.ToString("F2") + "s, jarak ke pose gameplay=" + Mathf.Sqrt(sqrDist).ToString("F1") + " m, sudut=" + angle.ToString("F1") + " derajat, mode: " + mode);
+
+        if (aligned || tooFar)
+        {
+            FinishIntroImmediately();
+            return;
+        }
+
+        isHandingOff = true;
+        handoffElapsed = 0f;
+        handoffVelocity = trackedVelocity;
+    }
+
+private void UpdateHandoff(float dt)
+    {
+        handoffElapsed += dt;
+
+        GetGameplayTargetPose(out Vector3 gameplayPos, out Quaternion gameplayRot);
+
+        if (gameplayCamera != null)
+        {
+            introVirtualCamera.Lens = gameplayCamera.Lens;
+        }
+
+        Transform camT = introVirtualCamera.transform;
+        float smoothTime = Mathf.Max(0.05f, handoffSmoothTime);
+
+        // Posisi: SmoothDamp melanjutkan kecepatan glide sehingga tidak ada berhenti mendadak
+        Vector3 newPos = Vector3.SmoothDamp(camT.position, gameplayPos, ref handoffVelocity, smoothTime, Mathf.Infinity, dt);
+
+        // Rotasi: smoothing eksponensial
+        float rotLerp = 1f - Mathf.Exp(-(3f / smoothTime) * dt);
+        Quaternion newRot = Quaternion.Slerp(camT.rotation, gameplayRot, rotLerp);
+
+        camT.SetPositionAndRotation(newPos, newRot);
+
+        if (captionCanvasGroup != null)
+        {
+            captionCanvasGroup.alpha = Mathf.MoveTowards(captionCanvasGroup.alpha, 0f, dt / smoothTime);
+        }
+
+        // Sisa selisih kecil dihaluskan oleh blend Cinemachine saat vcam dilepas (tanpa snap manual)
+        bool close = (newPos - gameplayPos).sqrMagnitude < 0.04f && Quaternion.Angle(newRot, gameplayRot) < 1f;
+        if (close || handoffElapsed > smoothTime * 6f)
+        {
+            FinishIntroImmediately();
+        }
+    }
+
+
+private void LateUpdate()
+    {
+        // Tail pelepasan: vcam intro mengikuti kamera gameplay selama Brain melakukan blend
+        if (isReleasing)
+        {
+            UpdateReleaseTail();
+            return;
+        }
+
+        if (introCompleted || introVirtualCamera == null) return;
+
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+        // Lacak kecepatan kamera intro agar serah-terima ke gameplay tidak menyentak
+        Vector3 currentCamPos = introVirtualCamera.transform.position;
+        if (hasLastIntroPos && dt > 0.0001f)
+        {
+            trackedVelocity = (currentCamPos - lastIntroPos) / dt;
+        }
+        lastIntroPos = currentCamPos;
+        hasLastIntroPos = true;
+
+        // Server sudah membuka kendali: serahkan ke kamera gameplay dengan transisi mulus (bukan cut)
+        if (!isHandingOff && GameSpawner.Instance != null && GameSpawner.Instance.IsMatchStarted.Value)
+        {
+            BeginHandoffOrFinish();
+        }
+
+        if (introCompleted) return;
+
+        if (isHandingOff)
+        {
+            UpdateHandoff(dt);
             return;
         }
 
@@ -266,7 +390,6 @@ public class RiverIntroCamera : MonoBehaviour
             }
         }
 
-        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         introElapsed += dt;
 
         // Update referensi kapal jika baru selesai di-spawn/diposisikan
@@ -309,42 +432,52 @@ public class RiverIntroCamera : MonoBehaviour
         }
     }
 
-    private void ParkCameraAtGoal(float holdProgress01)
+private void ParkCameraAtGoal(float holdProgress01)
     {
         if (introVirtualCamera == null || !lutReady) return;
+        if (!ComputeGoalHoldPose(holdProgress01, out Vector3 camPos, out Quaternion camRot)) return;
+
+        introVirtualCamera.transform.SetPositionAndRotation(camPos, camRot);
+        smoothedRotation = camRot;
+        rotationInitialized = true;
+    }
+
+/// <summary>Pose kamera saat menyorot tujuan akhir. Dipakai juga untuk mengetahui pose akhir fase hold (progress = 1) sebagai titik awal glide.</summary>
+    private bool ComputeGoalHoldPose(float holdProgress01, out Vector3 camPos, out Quaternion camRot)
+    {
+        camPos = Vector3.zero;
+        camRot = Quaternion.identity;
+        if (!lutReady) return false;
 
         Vector3 right = Vector3.Cross(Vector3.up, goalDirTowardBoat);
         if (right.sqrMagnitude < 0.0001f) right = Vector3.right;
         else right.Normalize();
 
-        // Gerak menyamping halus agar tampilan tujuan akhir terasa hidup
+        // Gerak menyamping halus agar tampilan tujuan akhir terasa hidup (kecepatan 0 di awal & akhir hold)
         float orbitOffset = Mathf.Sin((holdProgress01 - 0.5f) * Mathf.PI) * goalSubtleOrbitAmplitude;
 
-        Vector3 camPos = goalWorldPos
+        camPos = goalWorldPos
             + goalDirTowardBoat * goalFramingDistance
             + right * orbitOffset
             + Vector3.up * goalFramingHeight;
 
-        Vector3 lookTarget = goalWorldPos + Vector3.up * 3.2f;
-        Vector3 lookDir = lookTarget - camPos;
-        Quaternion targetRot = lookDir.sqrMagnitude > 0.001f
+        Vector3 lookDir = (goalWorldPos + Vector3.up * 3.2f) - camPos;
+        camRot = lookDir.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(lookDir.normalized, Vector3.up)
             : Quaternion.identity;
-
-        introVirtualCamera.transform.SetPositionAndRotation(camPos, targetRot);
-        smoothedRotation = targetRot;
-        rotationInitialized = true;
+        return true;
     }
 
-    private void UpdateRiverGlidePose(float u, float dt)
+
+private void UpdateRiverGlidePose(float u, float dt)
     {
         // SmootherStep: akselerasi awal lembut, meluncur cepat di tengah, melambat halus saat mendekati kapal
         float easedU = SmootherStep(u);
 
-        // Titik awal lintasan tepat di posisi kamera saat selesai hold di depan tujuan akhir
         float totalSignedDelta = boatArcDist - goalArcDist;
         float travelSign = totalSignedDelta >= 0f ? 1f : -1f;
-        float startArc = Mathf.Clamp(goalArcDist + travelSign * goalFramingDistance, 0f, lutArc[lutArc.Length - 1]);
+        float maxArc = lutArc[lutArc.Length - 1];
+        float startArc = Mathf.Clamp(goalArcDist + travelSign * goalFramingDistance, 0f, maxArc);
 
         float currentArc = Mathf.Lerp(startArc, boatArcDist, easedU);
         Vector3 splinePos = SampleSplineByArc(currentArc);
@@ -356,16 +489,26 @@ public class RiverIntroCamera : MonoBehaviour
         float cruiseExtra = Mathf.Max(0f, midRiverCruiseHeight - baseHeight) * Mathf.Sin(Mathf.PI * u);
         Vector3 glidePos = new Vector3(splinePos.x, splinePos.y + baseHeight + cruiseExtra, splinePos.z);
 
-        // Titik pandang menatap ke depan sepanjang lekukan sungai menuju kapal
-        float remainingToBoat = Mathf.Abs(boatArcDist - currentArc);
-        float lookAhead = Mathf.Min(glideLookAheadMeters, Mathf.Max(6f, remainingToBoat));
-        float aheadArc = Mathf.Clamp(currentArc + travelSign * lookAhead, 0f, lutArc[lutArc.Length - 1]);
-        Vector3 lookPoint = SampleSplineByArc(aheadArc) + Vector3.up * 1.5f;
+        // Awal glide harus berangkat TEPAT dari pose akhir hold (ayunan samping + selisih lengkung spline),
+        // lalu selisihnya meluruh halus. Tanpa ini terjadi loncatan satu frame hold -> glide.
+        if (ComputeGoalHoldPose(1f, out Vector3 holdEndPos, out _))
+        {
+            Vector3 startSpline = SampleSplineByArc(startArc);
+            Vector3 startBase = new Vector3(startSpline.x, startSpline.y + goalFramingHeight, startSpline.z);
+            float startCorrection = 1f - SmootherStep(u / GlideStartBlendU);
+            glidePos += (holdEndPos - startBase) * startCorrection;
+        }
 
-        // Pada awal transisi (0..18%), putar perlahan dari arah menatap FinishGoal ke arah menyusuri sungai
+        // Kamera selalu menatap ke HULU (ke arah Tujuan Akhir) menyusuri sungai, sama seperti kamera gameplay.
+        // Sehingga tidak ada putaran 180 derajat di awal maupun di akhir glide.
         Vector3 goalLookPoint = goalWorldPos + Vector3.up * 3.2f;
-        float turnAwayFromGoal = SmootherStep(Mathf.Clamp01(u / 0.18f));
-        Vector3 blendedLookTarget = Vector3.Lerp(goalLookPoint, lookPoint, turnAwayFromGoal);
+        float lookArc = currentArc - travelSign * glideLookAheadMeters;
+        lookArc = travelSign > 0f ? Mathf.Max(lookArc, goalArcDist) : Mathf.Min(lookArc, goalArcDist);
+        Vector3 riverLookPoint = SampleSplineByArc(Mathf.Clamp(lookArc, 0f, maxArc)) + Vector3.up * 1.5f;
+
+        // Kedua titik berada di depan kamera, jadi interpolasinya tidak pernah menyapu lewat bawah kamera
+        float lookBlend = SmootherStep(u / GlideStartBlendU);
+        Vector3 blendedLookTarget = Vector3.Lerp(goalLookPoint, riverLookPoint, lookBlend);
 
         Vector3 dirToLook = blendedLookTarget - glidePos;
         Quaternion glideRot = dirToLook.sqrMagnitude > 0.001f
@@ -383,7 +526,7 @@ public class RiverIntroCamera : MonoBehaviour
             smoothedRotation = Quaternion.Slerp(smoothedRotation, glideRot, rotLerp);
         }
 
-        // Pada 28% terakhir lintasan, menyatu langsung ke posisi & rotasi eksak kamera gameplay di kapal
+        // Pada 28% terakhir lintasan, menyatu ke posisi & rotasi kamera gameplay di kapal
         const float settleStartU = 0.72f;
         float settleBlend = u > settleStartU
             ? SmootherStep((u - settleStartU) / (1f - settleStartU))
@@ -395,7 +538,7 @@ public class RiverIntroCamera : MonoBehaviour
         introVirtualCamera.transform.SetPositionAndRotation(finalPos, finalRot);
     }
 
-    private void GetGameplayTargetPose(out Vector3 pos, out Quaternion rot)
+private void GetGameplayTargetPose(out Vector3 pos, out Quaternion rot)
     {
         Vector3 boatPos = boatTransform != null ? boatTransform.position : Vector3.zero;
 
@@ -412,36 +555,81 @@ public class RiverIntroCamera : MonoBehaviour
             }
         }
 
+        if (!loggedFallbackPose)
+        {
+            loggedFallbackPose = true;
+            Debug.LogWarning("[RiverIntroCamera] Pose kamera gameplay dari Cinemachine tidak valid, memakai pose cadangan. Intro mungkin tidak menyatu persis dengan kamera gameplay.");
+        }
+
         // Fallback aman jika state Cinemachine belum terisi pada frame pertama
         pos = boatPos + new Vector3(0f, 14f, -15f);
         rot = Quaternion.Euler(45f, 0f, 0f);
     }
 
-    private void FinishIntroImmediately()
+private void FinishIntroImmediately()
     {
         if (introCompleted) return;
         introCompleted = true;
+        isHandingOff = false;
         introStarted = false;
-
-        if (introVirtualCamera != null)
-        {
-            introVirtualCamera.Priority = InactiveCameraPriority;
-            introVirtualCamera.enabled = false;
-        }
-
-        if (introCamObject != null)
-        {
-            introCamObject.SetActive(false);
-        }
 
         if (captionCanvasObj != null)
         {
             captionCanvasObj.SetActive(false);
         }
 
-        // Matikan komponen ini setelah intro usai agar 0 ms beban CPU saat gameplay (WebGL friendly)
-        enabled = false;
+        if (introVirtualCamera == null || introCamObject == null || !introCamObject.activeInHierarchy)
+        {
+            enabled = false;
+            return;
+        }
+
+        // JANGAN mematikan vcam intro di sini: Cinemachine Brain hanya bisa blend dari kamera yang masih aktif.
+        // Mematikannya membuat Brain langsung CUT ke kamera gameplay. Cukup turunkan prioritas, lalu
+        // biarkan vcam intro mengikuti pose kamera gameplay selama blend berlangsung (lihat UpdateReleaseTail).
+        introVirtualCamera.Priority = InactiveCameraPriority;
+        isReleasing = true;
+        releaseTimer = 0f;
+        releaseDuration = ResolveBrainBlendDuration() + 0.25f;
+        // Komponen tetap enabled sampai tail selesai, lalu dimatikan agar 0 ms CPU saat gameplay.
     }
+
+private void UpdateReleaseTail()
+    {
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+        releaseTimer += dt;
+
+        if (introVirtualCamera != null)
+        {
+            // Vcam intro mengikuti kamera gameplay sehingga blend Brain tidak memunculkan selisih yang terlihat.
+            // Jika ada selisih kecil (damping, dsb.) Brain yang menghaluskannya.
+            GetGameplayTargetPose(out Vector3 pos, out Quaternion rot);
+            introVirtualCamera.transform.SetPositionAndRotation(pos, rot);
+
+            if (gameplayCamera != null)
+            {
+                introVirtualCamera.Lens = gameplayCamera.Lens;
+            }
+        }
+
+        if (releaseTimer >= releaseDuration)
+        {
+            isReleasing = false;
+
+            if (introVirtualCamera != null) introVirtualCamera.enabled = false;
+            if (introCamObject != null) introCamObject.SetActive(false);
+
+            enabled = false;
+        }
+    }
+
+    private float ResolveBrainBlendDuration()
+    {
+        CinemachineBrain brain = FindFirstObjectByType<CinemachineBrain>();
+        if (brain == null) return 2f;
+        return Mathf.Clamp(brain.DefaultBlend.Time, 0.1f, 5f);
+    }
+
 
     // ------------------------------------------------------------------ SPLINE LUT (Zero-GC)
 

@@ -25,6 +25,7 @@ public class RiverTutorialUI : MonoBehaviour
     [SerializeField] private Sprite playButtonSprite;
     [SerializeField] private Sprite aimPhotoSprite;
     [SerializeField] private Sprite pullPhotoSprite;
+    [SerializeField] private Sprite hookablePhotoSprite;
 
     [Header("Card Style (Plain Box)")]
     [SerializeField] private Color panelBackgroundColor = new Color(0.95f, 0.93f, 0.87f, 0.96f);
@@ -35,6 +36,7 @@ public class RiverTutorialUI : MonoBehaviour
     [SerializeField] private string tutorialTitle = "TUTORIAL";
     [SerializeField, TextArea(2, 3)] private string aimDescription = "Hold LMB to aim\nPress RMB to release hook";
     [SerializeField, TextArea(2, 3)] private string pullDescription = "Hold F to pull the rope\nHold G to loosen the rope";
+    [SerializeField, TextArea(2, 3)] private string hookableDescription = "Only highlighted objects\ncan be hooked!";
 
     [Header("Mode & Animation")]
     [SerializeField] private bool pauseSoloGame = true;
@@ -236,8 +238,8 @@ public class RiverTutorialUI : MonoBehaviour
         if (cardRt == null) return;
 
         // Seperempat layar (0.5 lebar x 0.5 tinggi = 0.25 luas layar), tepat di tengah layar
-        cardRt.anchorMin = new Vector2(0.25f, 0.25f);
-        cardRt.anchorMax = new Vector2(0.75f, 0.75f);
+        cardRt.anchorMin = new Vector2(0.20f, 0.20f);
+        cardRt.anchorMax = new Vector2(0.80f, 0.80f);
         cardRt.pivot = new Vector2(0.5f, 0.5f);
         cardRt.offsetMin = Vector2.zero;
         cardRt.offsetMax = Vector2.zero;
@@ -302,8 +304,8 @@ public class RiverTutorialUI : MonoBehaviour
         GameObject cardObj = new GameObject("TutorialCard", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
         cardObj.transform.SetParent(panelRoot.transform, false);
         cardRt = cardObj.GetComponent<RectTransform>();
-        cardRt.anchorMin = new Vector2(0.25f, 0.25f);
-        cardRt.anchorMax = new Vector2(0.75f, 0.75f);
+        cardRt.anchorMin = new Vector2(0.20f, 0.20f);
+        cardRt.anchorMax = new Vector2(0.80f, 0.80f);
         cardRt.pivot = new Vector2(0.5f, 0.5f);
         cardRt.offsetMin = Vector2.zero;
         cardRt.offsetMax = Vector2.zero;
@@ -338,29 +340,40 @@ public class RiverTutorialUI : MonoBehaviour
         titleRt.offsetMin = Vector2.zero;
         titleRt.offsetMax = Vector2.zero;
 
-        // 2. Kolom kiri (Foto Aim + Penjelasan)
+        // 2. Kolom Aim
         CreateTutorialColumn(
             "AimStep",
             innerBoxObj.transform,
             aimPhotoSprite,
             aimDescription,
-            new Vector2(0.045f, 0.23f),
-            new Vector2(0.485f, 0.81f),
+            new Vector2(0.025f, 0.23f),
+            new Vector2(0.325f, 0.81f),
             borderBrown,
             inkDark);
 
-        // 3. Kolom kanan (Foto Tarik/Kendur + Penjelasan)
+        // 3. Kolom Pull / Loosen
         CreateTutorialColumn(
             "PullStep",
             innerBoxObj.transform,
             pullPhotoSprite,
             pullDescription,
-            new Vector2(0.515f, 0.23f),
-            new Vector2(0.955f, 0.81f),
+            new Vector2(0.35f, 0.23f),
+            new Vector2(0.65f, 0.81f),
             borderBrown,
             inkDark);
 
-        // 4. Tombol Play (Group 5)
+        // 4. Kolom Hookable Objects
+        CreateTutorialColumn(
+            "HookableStep",
+            innerBoxObj.transform,
+            hookablePhotoSprite,
+            hookableDescription,
+            new Vector2(0.675f, 0.23f),
+            new Vector2(0.975f, 0.81f),
+            borderBrown,
+            inkDark);
+
+        // 5. Tombol Play (Group 5)
         GameObject btnObj = new GameObject("Button_PlayTutorial", typeof(RectTransform), typeof(Image), typeof(Button));
         btnObj.transform.SetParent(innerBoxObj.transform, false);
         RectTransform btnRt = btnObj.GetComponent<RectTransform>();
