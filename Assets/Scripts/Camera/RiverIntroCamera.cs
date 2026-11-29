@@ -43,8 +43,8 @@ public class RiverIntroCamera : MonoBehaviour
     [SerializeField, Range(6f, 35f)] private float goalFramingHeight = 14f;
     [Tooltip("Ketinggian puncak kamera saat meluncur di tengah sungai agar pemandangan tikungan jelas & tidak bikin pusing.")]
     [SerializeField, Range(14f, 60f)] private float midRiverCruiseHeight = 32f;
-    [Tooltip("Jarak pandang ke depan sepanjang spline saat meluncur (meter).")]
-    [SerializeField, Range(10f, 80f)] private float glideLookAheadMeters = 38f;
+    [Tooltip("Jarak pandang ke depan sepanjang arus sungai saat meluncur (meter).")]
+    [SerializeField, Range(15f, 80f)] private float glideLookAheadMeters = 42f;
     [Tooltip("Amplitudo gerak menyamping halus saat menyorot tujuan akhir (meter).")]
     [SerializeField, Range(0f, 8f)] private float goalSubtleOrbitAmplitude = 3.2f;
     [Tooltip("Kecepatan smoothing rotasi kamera selama meluncur.")]
@@ -86,7 +86,8 @@ public class RiverIntroCamera : MonoBehaviour
     private bool introStarted;
     private bool introCompleted;
     private float introElapsed;
-    private Quaternion smoothedRotation;
+    private float smoothedYaw;
+    private float smoothedPitch;
     private bool rotationInitialized;
 
     // Caption UI ringan (dimatikan penuh setelah intro)
@@ -438,7 +439,7 @@ private void ParkCameraAtGoal(float holdProgress01)
         if (!ComputeGoalHoldPose(holdProgress01, out Vector3 camPos, out Quaternion camRot)) return;
 
         introVirtualCamera.transform.SetPositionAndRotation(camPos, camRot);
-        smoothedRotation = camRot;
+        RotationToYawPitch(camRot, out smoothedYaw, out smoothedPitch);
         rotationInitialized = true;
     }
 
@@ -462,16 +463,18 @@ private void ParkCameraAtGoal(float holdProgress01)
             + Vector3.up * goalFramingHeight;
 
         Vector3 lookDir = (goalWorldPos + Vector3.up * 3.2f) - camPos;
-        camRot = lookDir.sqrMagnitude > 0.001f
-            ? Quaternion.LookRotation(lookDir.normalized, Vector3.up)
-            : Quaternion.identity;
+        if (lookDir.sqrMagnitude > 0.001f)
+        {
+            DirectionToYawPitch(lookDir, out float yaw, out float pitch);
+            camRot = Quaternion.Euler(pitch, yaw, 0f);
+        }
         return true;
     }
 
 
 private void UpdateRiverGlidePose(float u, float dt)
     {
-        // SmootherStep: akselerasi awal lembut, meluncur cepat di tengah, melambat halus saat mendekati kapal
+        // SmootherStep: akselerasi awal lembut, meluncur menyusuri lekukan sungai, lalu melambat halus di sekitar kapal
         float easedU = SmootherStep(u);
 
         float totalSignedDelta = boatArcDist - goalArcDist;
@@ -479,18 +482,20 @@ private void UpdateRiverGlidePose(float u, float dt)
         float maxArc = lutArc[lutArc.Length - 1];
         float startArc = Mathf.Clamp(goalArcDist + travelSign * goalFramingDistance, 0f, maxArc);
 
-        float currentArc = Mathf.Lerp(startArc, boatArcDist, easedU);
+        // Berhenti sedikit di hulu kapal agar kamera tidak menabrak kapal sebelum mengorbit ke belakangnya
+        float boatApproachMargin = Mathf.Min(26f, Mathf.Abs(boatArcDist - startArc) * 0.25f);
+        float endArc = Mathf.Clamp(boatArcDist - travelSign * boatApproachMargin, 0f, maxArc);
+
+        float currentArc = Mathf.Lerp(startArc, endArc, easedU);
         Vector3 splinePos = SampleSplineByArc(currentArc);
 
-        // Ketinggian melengkung (naik di tengah sungai, turun mulus ke ketinggian gameplay saat mendekati kapal)
         GetGameplayTargetPose(out Vector3 gameplayPos, out Quaternion gameplayRot);
 
         float baseHeight = Mathf.Lerp(goalFramingHeight, Mathf.Max(8f, gameplayPos.y - splinePos.y), easedU);
         float cruiseExtra = Mathf.Max(0f, midRiverCruiseHeight - baseHeight) * Mathf.Sin(Mathf.PI * u);
         Vector3 glidePos = new Vector3(splinePos.x, splinePos.y + baseHeight + cruiseExtra, splinePos.z);
 
-        // Awal glide harus berangkat TEPAT dari pose akhir hold (ayunan samping + selisih lengkung spline),
-        // lalu selisihnya meluruh halus. Tanpa ini terjadi loncatan satu frame hold -> glide.
+        // Awal glide harus berangkat tepat dari pose akhir hold agar transisi bebas sentakan
         if (ComputeGoalHoldPose(1f, out Vector3 holdEndPos, out _))
         {
             Vector3 startSpline = SampleSplineByArc(startArc);
@@ -499,43 +504,83 @@ private void UpdateRiverGlidePose(float u, float dt)
             glidePos += (holdEndPos - startBase) * startCorrection;
         }
 
-        // Kamera selalu menatap ke HULU (ke arah Tujuan Akhir) menyusuri sungai, sama seperti kamera gameplay.
-        // Sehingga tidak ada putaran 180 derajat di awal maupun di akhir glide.
+        // 1) Awal glide: putar horizontal mulus dari bebek ke arah arus sungai (bebas roll/terbalik)
         Vector3 goalLookPoint = goalWorldPos + Vector3.up * 3.2f;
-        float lookArc = currentArc - travelSign * glideLookAheadMeters;
-        lookArc = travelSign > 0f ? Mathf.Max(lookArc, goalArcDist) : Mathf.Min(lookArc, goalArcDist);
-        Vector3 riverLookPoint = SampleSplineByArc(Mathf.Clamp(lookArc, 0f, maxArc)) + Vector3.up * 1.5f;
+        DirectionToYawPitch(goalLookPoint - glidePos, out float goalYaw, out float goalPitch);
 
-        // Kedua titik berada di depan kamera, jadi interpolasinya tidak pernah menyapu lewat bawah kamera
-        float lookBlend = SmootherStep(u / GlideStartBlendU);
-        Vector3 blendedLookTarget = Vector3.Lerp(goalLookPoint, riverLookPoint, lookBlend);
+        float lookAheadTargetArc = currentArc + travelSign * glideLookAheadMeters;
+        lookAheadTargetArc = travelSign > 0f
+            ? Mathf.Min(lookAheadTargetArc, boatArcDist)
+            : Mathf.Max(lookAheadTargetArc, boatArcDist);
+        Vector3 riverAheadPoint = SampleSplineByArc(Mathf.Clamp(lookAheadTargetArc, 0f, maxArc)) + Vector3.up * 1.5f;
+        DirectionToYawPitch(riverAheadPoint - glidePos, out float riverYaw, out float riverPitch);
 
-        Vector3 dirToLook = blendedLookTarget - glidePos;
-        Quaternion glideRot = dirToLook.sqrMagnitude > 0.001f
-            ? Quaternion.LookRotation(dirToLook.normalized, Vector3.up)
-            : gameplayRot;
+        const float turnToRiverEndU = 0.18f;
+        float turnBlend = SmootherStep(u / turnToRiverEndU);
+        float targetYaw = Mathf.LerpAngle(goalYaw, riverYaw, turnBlend);
+        float targetPitch = Mathf.Lerp(goalPitch, riverPitch, turnBlend);
 
         if (!rotationInitialized)
         {
-            smoothedRotation = glideRot;
+            smoothedYaw = targetYaw;
+            smoothedPitch = targetPitch;
             rotationInitialized = true;
         }
         else
         {
             float rotLerp = 1f - Mathf.Exp(-rotationSmoothSpeed * Mathf.Max(dt, 0.0001f));
-            smoothedRotation = Quaternion.Slerp(smoothedRotation, glideRot, rotLerp);
+            smoothedYaw = Mathf.LerpAngle(smoothedYaw, targetYaw, rotLerp);
+            smoothedPitch = Mathf.Lerp(smoothedPitch, targetPitch, rotLerp);
         }
 
-        // Pada 28% terakhir lintasan, menyatu ke posisi & rotasi kamera gameplay di kapal
+        // 2) Akhir glide (settleStartU..1.0): mengorbit mulus lewat sisi kanan kapal ke pose kamera gameplay
         const float settleStartU = 0.72f;
         float settleBlend = u > settleStartU
             ? SmootherStep((u - settleStartU) / (1f - settleStartU))
             : 0f;
 
-        Vector3 finalPos = Vector3.Lerp(glidePos, gameplayPos, settleBlend);
-        Quaternion finalRot = Quaternion.Slerp(smoothedRotation, gameplayRot, settleBlend);
+        Vector3 boatPos = boatTransform != null ? boatTransform.position : SampleSplineByArc(boatArcDist);
+        Vector3 gameplayForward = gameplayRot * Vector3.forward;
+        gameplayForward.y = 0f;
+        Vector3 boatRight = gameplayForward.sqrMagnitude > 0.0001f
+            ? Vector3.Cross(Vector3.up, gameplayForward.normalized).normalized
+            : Vector3.right;
 
+        float orbitClearance = Mathf.Sin(Mathf.PI * settleBlend) * 18f;
+        Vector3 finalPos = Vector3.Lerp(glidePos, gameplayPos, settleBlend) + boatRight * orbitClearance;
+
+        RotationToYawPitch(gameplayRot, out float gameplayYaw, out float gameplayPitch);
+        float finalYaw = smoothedYaw;
+        float finalPitch = Mathf.Lerp(smoothedPitch, gameplayPitch, settleBlend);
+
+        if (u > settleStartU)
+        {
+            DirectionToYawPitch((boatPos + Vector3.up * 1.5f) - finalPos, out float boatLookYaw, out float _);
+            float focusBoatBlend = SmootherStep((u - settleStartU) / 0.14f);
+            float sweepYaw = Mathf.LerpAngle(smoothedYaw, boatLookYaw, focusBoatBlend);
+
+            const float endAlignStartU = 0.84f;
+            float endAlignBlend = u > endAlignStartU
+                ? SmootherStep((u - endAlignStartU) / (1f - endAlignStartU))
+                : 0f;
+            finalYaw = Mathf.LerpAngle(sweepYaw, gameplayYaw, endAlignBlend);
+        }
+
+        Quaternion finalRot = Quaternion.Euler(finalPitch, finalYaw, 0f);
         introVirtualCamera.transform.SetPositionAndRotation(finalPos, finalRot);
+    }
+
+    private static void DirectionToYawPitch(Vector3 dir, out float yaw, out float pitch)
+    {
+        float horizontal = Mathf.Sqrt(dir.x * dir.x + dir.z * dir.z);
+        yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+        pitch = -Mathf.Atan2(dir.y, Mathf.Max(horizontal, 0.001f)) * Mathf.Rad2Deg;
+        pitch = Mathf.Clamp(pitch, -65f, 75f);
+    }
+
+    private static void RotationToYawPitch(Quaternion rot, out float yaw, out float pitch)
+    {
+        DirectionToYawPitch(rot * Vector3.forward, out yaw, out pitch);
     }
 
 private void GetGameplayTargetPose(out Vector3 pos, out Quaternion rot)
@@ -561,9 +606,12 @@ private void GetGameplayTargetPose(out Vector3 pos, out Quaternion rot)
             Debug.LogWarning("[RiverIntroCamera] Pose kamera gameplay dari Cinemachine tidak valid, memakai pose cadangan. Intro mungkin tidak menyatu persis dengan kamera gameplay.");
         }
 
-        // Fallback aman jika state Cinemachine belum terisi pada frame pertama
-        pos = boatPos + new Vector3(0f, 14f, -15f);
-        rot = Quaternion.Euler(45f, 0f, 0f);
+        // Fallback aman: menghadap hulu ke arah Bebek (Tujuan Akhir) agar tidak membalik kamera
+        Vector3 toGoal = goalWorldPos - boatPos;
+        toGoal.y = 0f;
+        Vector3 upstream = toGoal.sqrMagnitude > 0.001f ? toGoal.normalized : Vector3.forward;
+        pos = boatPos - upstream * 15f + Vector3.up * 14f;
+        rot = Quaternion.LookRotation((boatPos - pos).normalized, Vector3.up);
     }
 
 private void FinishIntroImmediately()
